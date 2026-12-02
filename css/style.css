@@ -963,8 +963,17 @@ summary:focus-visible {
   z-index: 2;
   inset: 0;
   clip-path: polygon(0 0, 100% 0, 100% 27%, var(--paint-column-width, 340px) 27%, var(--paint-column-width, 340px) 100%, 0 100%);
-  cursor: crosshair;
+  cursor: default;
   touch-action: none;
+}
+
+.paint-hit-region.is-paintable,
+.paint-hit-region.is-painting {
+  cursor: url("../assets/ui/paintbrush-cursor.svg") 4 28, crosshair;
+}
+
+.paint-hit-region.is-painting {
+  cursor: url("../assets/ui/paintbrush-cursor-active.svg") 4 28, crosshair;
 }
 
 .paint-hit-region:focus-visible {
@@ -1716,7 +1725,7 @@ summary:focus-visible {
 .home-redesign .name-shortcut-guide {
   position: absolute;
   z-index: 5;
-  top: calc(var(--name-end-y, 920px) + 18px);
+  top: calc(var(--name-end-y, 920px) + 72px);
   left: clamp(18px, 2vw, 30px);
   width: min(300px, calc(var(--paint-column-width, 340px) - 30px));
   max-width: calc(100% - 36px);
@@ -1727,6 +1736,37 @@ summary:focus-visible {
   pointer-events: auto;
 }
 
+.undo-paint-button {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--name-end-y, 920px) + 18px);
+  left: clamp(18px, 2vw, 30px);
+  min-height: 38px;
+  border: 1px solid rgba(241, 238, 231, 0.32);
+  border-radius: 999px;
+  padding: 0.55rem 1rem;
+  background: rgba(13, 14, 15, 0.78);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 760;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: border-color 150ms ease, color 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+
+.undo-paint-button:hover:not(:disabled),
+.undo-paint-button:focus-visible:not(:disabled) {
+  border-color: var(--teal);
+  color: var(--teal);
+  transform: translateY(-2px);
+}
+
+.undo-paint-button:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
 .home-redesign .name-shortcut-guide p {
   max-width: 100%;
   line-height: 1.55;
@@ -1734,12 +1774,21 @@ summary:focus-visible {
 
 @media (max-width: 720px) {
   .home-redesign .name-shortcut-guide {
-    top: calc(var(--name-end-y, 900px) + 14px);
+    top: calc(var(--name-end-y, 900px) + 66px);
     left: 12px;
     width: calc(var(--paint-column-width, 132px) - 20px);
     max-width: 150px;
     padding-top: 0.58rem;
     font-size: 0.64rem;
+  }
+
+  .undo-paint-button {
+    top: calc(var(--name-end-y, 900px) + 14px);
+    left: 12px;
+    min-height: 34px;
+    max-width: calc(var(--paint-column-width, 132px) - 20px);
+    padding: 0.45rem 0.65rem;
+    font-size: 0.62rem;
   }
 
   .home-redesign .name-shortcut-guide summary {

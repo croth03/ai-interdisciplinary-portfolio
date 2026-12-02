@@ -19,6 +19,7 @@
   const paletteButtons = [...document.querySelectorAll("[data-color]")];
   const palettePhoto = document.querySelector(".palette-photo");
   const paletteSampleMarker = document.querySelector(".palette-sample-marker");
+  const undoButton = document.querySelector("#undo-paint");
   const status = document.querySelector("#paint-status");
   const paletteColorMap = window.PALETTE_COLOR_MAP;
 
@@ -64,12 +65,71 @@
   let lastPointerClient = null;
   let autoScrollFrame = 0;
   let autoScrollLastTime = 0;
+  let hangingPanels = [];
+  let pointerUndoState = null;
+  let undoBusy = false;
+  const undoStack = [];
 
   const AUTO_SCROLL_EDGE = 88;
   const AUTO_SCROLL_MAX_SPEED = 980;
+  const MAX_UNDO_STATES = 14;
 
   function announce(message) {
     if (status) status.textContent = message;
+  }
+
+  function updateUndoButton() {
+    if (!undoButton) return;
+    undoButton.disabled = undoBusy || undoStack.length === 0;
+    undoButton.setAttribute("aria-disabled", String(undoButton.disabled));
+  }
+
+  function capturePaintState() {
+    if (!paintLayer.width || !paintLayer.height) return null;
+    try {
+      return paintLayer.toDataURL("image/png");
+    } catch {
+      return null;
+    }
+  }
+
+  function commitUndoState(state) {
+    if (!state || undoStack[undoStack.length - 1] === state) return;
+    undoStack.push(state);
+    if (undoStack.length > MAX_UNDO_STATES) undoStack.shift();
+    updateUndoButton();
+  }
+
+  function pushUndoState() {
+    commitUndoState(capturePaintState());
+  }
+
+  function undoPainting() {
+    if (undoBusy || undoStack.length === 0) return;
+    const previousState = undoStack.pop();
+    undoBusy = true;
+    updateUndoButton();
+
+    const image = new Image();
+    image.addEventListener("load", () => {
+      paintContext.save();
+      paintContext.setTransform(1, 0, 0, 1, 0, 0);
+      paintContext.clearRect(0, 0, paintLayer.width, paintLayer.height);
+      paintContext.drawImage(image, 0, 0, paintLayer.width, paintLayer.height);
+      paintContext.restore();
+      undoBusy = false;
+      render();
+      persistPainting();
+      updateUndoButton();
+      announce("Previous painting action undone.");
+    }, { once: true });
+    image.addEventListener("error", () => {
+      undoStack.push(previousState);
+      undoBusy = false;
+      updateUndoButton();
+      announce("The previous painting action could not be restored.");
+    }, { once: true });
+    image.src = previousState;
   }
 
   function chooseStrokeColor() {
@@ -96,48 +156,75 @@
     const minimumTextWidth = compact ? 132 : 300;
     const minimumHorizontalX = compact ? 166 : (width <= 960 ? 236 : 286);
     const horizontalX = Math.round(clamp(paletteRight + paletteGap, minimumHorizontalX, width - minimumTextWidth));
-    const horizontalY = 0;
+    const horizontalY = compact ? 18 : 38;
     const horizontalWidth = width - horizontalX - pad;
 
-    let rothSize = compact
-      ? Math.min(92, horizontalWidth * 0.38)
-      : Math.min(290, width * 0.205);
-    target.font = `900 ${rothSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
-    let measured = target.measureText("ROTH");
-    const measuredWidth = measured.width;
-    if (measuredWidth > horizontalWidth) rothSize *= horizontalWidth / measuredWidth;
-    target.font = `900 ${rothSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
-    measured = target.measureText("ROTH");
-    const rothDrawX = horizontalX - Math.max(0, measured.actualBoundingBoxLeft || 0);
-    const rothAscent = measured.actualBoundingBoxAscent || rothSize * 0.76;
-    const rothDescent = measured.actualBoundingBoxDescent || rothSize * 0.04;
-    const rothDrawY = horizontalY + rothAscent;
-    const titleX = horizontalX + rothSize * 0.07;
+    const rothFactor = 4 * 0.72 + 3 * 0.055;
+    const rothSize = Math.min(
+      compact ? 94 : 310,
+      compact ? width * 0.24 : width * 0.22,
+      horizontalWidth / rothFactor
+    );
+    const rothPanelWidth = rothSize * 0.72;
+    const rothPanelHeight = rothSize * 0.88;
+    const rothGap = rothSize * 0.055;
+    const rothOffsets = [0.018, 0.048, 0, 0.032];
+    const rothAngles = [-1.2, 0.75, -0.55, 1.1];
+    const panels = [..."ROTH"].map((letter, index) => ({
+      letter,
+      group: "roth",
+      cx: horizontalX + rothPanelWidth / 2 + index * (rothPanelWidth + rothGap),
+      cy: horizontalY + rothPanelHeight / 2 + rothSize * rothOffsets[index],
+      width: rothPanelWidth,
+      height: rothPanelHeight,
+      rotation: rothAngles[index] * Math.PI / 180,
+      fontSize: rothPanelHeight * 0.66
+    }));
+    const rothBottom = Math.max(...panels.map((panel) => panel.cy + panel.height / 2));
+    const titleX = horizontalX + rothSize * 0.05;
 
-    const verticalSize = compact ? clamp(width * 0.28, 96, 132) : clamp(width * 0.15, 220, 320);
-    const verticalX = verticalSize * 0.18;
+    const verticalSize = compact ? clamp(width * 0.27, 92, 124) : clamp(width * 0.145, 202, 286);
+    const verticalPanelWidth = verticalSize * 0.76;
+    const verticalPanelHeight = verticalSize * 0.66;
+    const verticalGap = verticalSize * 0.028;
     const measuredPaletteBottom = stageRect && paletteRect ? paletteRect.bottom - stageRect.top : 0;
-    const fallbackTop = compact ? 100 : 200;
+    const fallbackTop = compact ? 126 : 224;
     const verticalTop = Math.max(
       fallbackTop,
-      Math.round(measuredPaletteBottom - verticalSize * 0.18 + (compact ? 8 : 12))
+      Math.round(measuredPaletteBottom - verticalSize * 0.1 + (compact ? 12 : 18))
     );
-    target.font = `900 ${verticalSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
-    const verticalLength = target.measureText("CHRISTOPHER").width;
+    const verticalBaseX = compact ? 12 + verticalPanelWidth / 2 : 22 + verticalPanelWidth / 2;
+    const verticalOffsets = [0.01, 0.06, -0.015, 0.035, -0.03, 0.07, 0.015, -0.025, 0.05, -0.01, 0.03];
+    const verticalAngles = [-1.1, 0.8, -0.6, 1.25, -0.75, 0.45, -1.2, 0.7, -0.4, 1.05, -0.65];
+    [..."CHRISTOPHER"].forEach((letter, index) => {
+      panels.push({
+        letter,
+        group: "christopher",
+        cx: verticalBaseX + verticalSize * verticalOffsets[index],
+        cy: verticalTop + verticalPanelHeight / 2 + index * (verticalPanelHeight + verticalGap),
+        width: verticalPanelWidth,
+        height: verticalPanelHeight,
+        rotation: verticalAngles[index] * Math.PI / 180,
+        fontSize: verticalPanelHeight * 0.62
+      });
+    });
+    const verticalPanels = panels.filter((panel) => panel.group === "christopher");
+    const verticalBottom = Math.max(...verticalPanels.map((panel) => panel.cy + panel.height / 2));
+    const verticalLength = verticalBottom - verticalTop;
+    const verticalRight = Math.max(...verticalPanels.map((panel) => panel.cx + panel.width / 2));
 
     return {
       compact,
       horizontalX,
-      rothDrawX,
-      rothDrawY,
       titleX,
       horizontalY,
       rothSize,
-      titleTop: Math.round(horizontalY + rothAscent + rothDescent + (compact ? 12 : 18)),
-      verticalX,
+      titleTop: Math.round(rothBottom + (compact ? 14 : 22)),
+      verticalRight,
       verticalTop,
       verticalSize,
-      verticalLength
+      verticalLength,
+      panels
     };
   }
 
@@ -146,7 +233,7 @@
     const geometry = measureNameGeometry(maskContext, width);
     const bottomSpace = geometry.compact ? 300 : 250;
     const requiredHeight = Math.ceil(geometry.verticalTop + geometry.verticalLength + bottomSpace);
-    const contentOffset = Math.ceil(geometry.verticalX + geometry.verticalSize * 0.84 + (geometry.compact ? 22 : 42));
+    const contentOffset = Math.ceil(geometry.verticalRight + (geometry.compact ? 24 : 48));
     paintingStage.style.minHeight = `${requiredHeight}px`;
     paintingStage.style.setProperty("--headline-left", `${geometry.titleX}px`);
     paintingStage.style.setProperty("--headline-title-top", `${geometry.titleTop}px`);
@@ -157,21 +244,121 @@
 
   function drawNameMask(target) {
     const geometry = measureNameGeometry(target, logicalWidth);
+    hangingPanels = geometry.panels;
 
     target.save();
     target.fillStyle = "#f3f0e9";
-    target.textAlign = "left";
-    target.textBaseline = "alphabetic";
-    target.font = `900 ${geometry.rothSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
-    target.fillText("ROTH", geometry.rothDrawX, geometry.rothDrawY);
-
-    target.font = `900 ${geometry.verticalSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
-    target.translate(geometry.verticalX, geometry.verticalTop);
-    target.rotate(Math.PI / 2);
-    target.textAlign = "left";
-    target.textBaseline = "middle";
-    target.fillText("CHRISTOPHER", 0, 0);
+    geometry.panels.forEach((panel) => {
+      target.save();
+      target.translate(panel.cx, panel.cy);
+      target.rotate(panel.rotation);
+      const inset = Math.max(2, panel.width * 0.018);
+      target.fillRect(
+        -panel.width / 2 + inset,
+        -panel.height / 2 + inset,
+        panel.width - inset * 2,
+        panel.height - inset * 2
+      );
+      target.restore();
+    });
     target.restore();
+  }
+
+  function drawHangingPanelBase(target, panel) {
+    const depth = Math.max(4, panel.width * 0.055);
+    const wireRise = Math.max(8, panel.height * 0.13);
+    target.save();
+    target.translate(panel.cx, panel.cy);
+    target.rotate(panel.rotation);
+
+    target.strokeStyle = "rgba(195, 184, 164, 0.58)";
+    target.lineWidth = Math.max(1, panel.width * 0.009);
+    target.beginPath();
+    target.moveTo(-panel.width * 0.3, -panel.height / 2 + 2);
+    target.lineTo(0, -panel.height / 2 - wireRise);
+    target.lineTo(panel.width * 0.3, -panel.height / 2 + 2);
+    target.stroke();
+    target.fillStyle = "#b89c6d";
+    target.beginPath();
+    target.arc(0, -panel.height / 2 - wireRise, Math.max(2, panel.width * 0.018), 0, Math.PI * 2);
+    target.fill();
+
+    target.shadowColor = "rgba(0, 0, 0, 0.62)";
+    target.shadowBlur = Math.max(10, panel.width * 0.13);
+    target.shadowOffsetX = depth * 1.25;
+    target.shadowOffsetY = depth * 1.8;
+    target.fillStyle = "#65513f";
+    target.fillRect(-panel.width / 2 + depth, -panel.height / 2 + depth, panel.width, panel.height);
+    target.shadowColor = "transparent";
+
+    const face = target.createLinearGradient(-panel.width / 2, -panel.height / 2, panel.width / 2, panel.height / 2);
+    face.addColorStop(0, "#f7f3e9");
+    face.addColorStop(0.55, "#e9e3d6");
+    face.addColorStop(1, "#d3cab9");
+    target.fillStyle = face;
+    target.fillRect(-panel.width / 2, -panel.height / 2, panel.width, panel.height);
+
+    target.globalAlpha = 0.16;
+    target.strokeStyle = "#817867";
+    target.lineWidth = 0.7;
+    const weave = Math.max(6, panel.height / 12);
+    for (let y = -panel.height / 2 + weave; y < panel.height / 2; y += weave) {
+      target.beginPath();
+      target.moveTo(-panel.width / 2, y);
+      target.lineTo(panel.width / 2, y + 0.8);
+      target.stroke();
+    }
+    target.globalAlpha = 1;
+    target.restore();
+  }
+
+  function drawHangingPanelDetails(target, panel) {
+    target.save();
+    target.translate(panel.cx, panel.cy);
+    target.rotate(panel.rotation);
+
+    target.strokeStyle = "rgba(86, 72, 55, 0.7)";
+    target.lineWidth = Math.max(1.3, panel.width * 0.014);
+    target.strokeRect(-panel.width / 2, -panel.height / 2, panel.width, panel.height);
+    target.strokeStyle = "rgba(255, 255, 255, 0.52)";
+    target.lineWidth = Math.max(0.8, panel.width * 0.006);
+    target.strokeRect(-panel.width / 2 + 3, -panel.height / 2 + 3, panel.width - 6, panel.height - 6);
+
+    target.fillStyle = "rgba(177, 148, 95, 0.9)";
+    const tackRadius = Math.max(1.4, panel.width * 0.012);
+    [-1, 1].forEach((side) => {
+      target.beginPath();
+      target.arc(side * panel.width * 0.31, -panel.height * 0.37, tackRadius, 0, Math.PI * 2);
+      target.fill();
+    });
+
+    target.textAlign = "center";
+    target.textBaseline = "middle";
+    target.font = `900 ${panel.fontSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
+    target.fillStyle = "#111315";
+    target.shadowColor = "rgba(255, 255, 255, 0.32)";
+    target.shadowBlur = 1;
+    target.shadowOffsetY = 1;
+    target.fillText(panel.letter, 0, panel.height * 0.035);
+    target.restore();
+  }
+
+  function isPaintablePoint(point) {
+    return hangingPanels.some((panel) => {
+      const dx = point.x - panel.cx;
+      const dy = point.y - panel.cy;
+      const cos = Math.cos(panel.rotation);
+      const sin = Math.sin(panel.rotation);
+      const localX = dx * cos + dy * sin;
+      const localY = -dx * sin + dy * cos;
+      return Math.abs(localX) <= panel.width / 2 && Math.abs(localY) <= panel.height / 2;
+    });
+  }
+
+  function updatePaintbrushCursor(point) {
+    const available = Boolean(point && isPaintablePoint(point));
+    interactionSurface.classList.toggle("is-paintable", available);
+    return available;
   }
 
   function rebuildMask() {
@@ -193,12 +380,11 @@
     target.save();
     target.clearRect(0, 0, logicalWidth, logicalHeight);
 
-    target.globalAlpha = 0.82;
-    target.drawImage(maskLayer, 0, 0, logicalWidth, logicalHeight);
-    target.globalAlpha = 1;
+    hangingPanels.forEach((panel) => drawHangingPanelBase(target, panel));
 
     rebuildComposite();
     target.drawImage(compositeLayer, 0, 0, logicalWidth, logicalHeight);
+    hangingPanels.forEach((panel) => drawHangingPanelDetails(target, panel));
 
     if (includeKeyboardCursor && keyboardActive && keyboardCursor) {
       const radius = Math.max(10, paintingSize * 0.16);
@@ -287,11 +473,15 @@
         paintContext.restore();
       }
 
+      rebuildMask();
       keyboardCursor = keyboardCursor
         ? { x: clamp(keyboardCursor.x, 0, logicalWidth), y: clamp(keyboardCursor.y, 0, logicalHeight) }
-        : { x: logicalWidth * 0.5, y: logicalHeight * 0.5 };
-
-      rebuildMask();
+        : hangingPanels.length
+          ? {
+              x: hangingPanels[0].cx + hangingPanels[0].width * 0.24,
+              y: hangingPanels[0].cy - hangingPanels[0].height * 0.24
+            }
+          : { x: logicalWidth * 0.5, y: logicalHeight * 0.5 };
       render();
       restoreFromSession();
     });
@@ -597,6 +787,7 @@
   }
 
   function clearPainting() {
+    pushUndoState();
     paintContext.clearRect(0, 0, logicalWidth, logicalHeight);
     try {
       sessionStorage.removeItem(STORAGE_KEY);
@@ -614,7 +805,10 @@
     keyboardCursor.y = clamp(keyboardCursor.y + dy * step, 0, logicalHeight);
 
     if (shouldPaint) {
-      if (!keyboardStrokeColor) keyboardStrokeColor = chooseStrokeColor();
+      if (!keyboardStrokeColor) {
+        pushUndoState();
+        keyboardStrokeColor = chooseStrokeColor();
+      }
       paintBrushSegment(previous, keyboardCursor, keyboardStrokeColor);
       persistPainting();
     } else {
@@ -639,10 +833,16 @@
 
   interactionSurface.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
-    event.preventDefault();
     const point = pointFromPointer(event);
+    if (!updatePaintbrushCursor(point)) {
+      announce("Move the paintbrush over one of the hanging letter canvases.");
+      return;
+    }
+    event.preventDefault();
     keyboardCursor = point;
     pointerActive = true;
+    interactionSurface.classList.add("is-painting");
+    pointerUndoState = capturePaintState();
     dragStarted = false;
     pointerStart = point;
     lastPoint = point;
@@ -653,16 +853,19 @@
   });
 
   interactionSurface.addEventListener("pointermove", (event) => {
+    const point = pointFromPointer(event);
+    updatePaintbrushCursor(point);
     if (!pointerActive) return;
     event.preventDefault();
     lastPointerClient = { x: event.clientX, y: event.clientY };
-    const point = pointFromPointer(event);
 
     if (!dragStarted) {
       const movement = Math.hypot(point.x - pointerStart.x, point.y - pointerStart.y);
       const threshold = Math.max(6, logicalWidth * 0.004);
       if (movement < threshold) return;
       dragStarted = true;
+      commitUndoState(pointerUndoState);
+      pointerUndoState = null;
       paintBrushSegment(pointerStart, point, activeStrokeColor);
     } else {
       paintBrushSegment(lastPoint, point, activeStrokeColor);
@@ -677,13 +880,17 @@
     stopAutoScroll();
     const point = pointFromPointer(event);
     pointerActive = false;
+    interactionSurface.classList.remove("is-painting");
+    updatePaintbrushCursor(point);
     if (!dragStarted) {
+      commitUndoState(pointerUndoState);
       placeSplatter(point);
       announce("One randomized splatter placed.");
     } else {
       announce("Brush stroke added with randomized textures.");
     }
     dragStarted = false;
+    pointerUndoState = null;
     pointerStart = null;
     lastPoint = null;
     activePointerId = null;
@@ -696,7 +903,9 @@
     if (!pointerActive) return;
     stopAutoScroll();
     pointerActive = false;
+    interactionSurface.classList.remove("is-painting");
     dragStarted = false;
+    pointerUndoState = null;
     pointerStart = null;
     lastPoint = null;
     activePointerId = null;
@@ -707,6 +916,9 @@
 
   interactionSurface.addEventListener("pointerup", finishPointerStroke);
   interactionSurface.addEventListener("pointercancel", cancelPointerStroke);
+  interactionSurface.addEventListener("pointerleave", () => {
+    if (!pointerActive) interactionSurface.classList.remove("is-paintable");
+  });
   interactionSurface.addEventListener("lostpointercapture", (event) => {
     if (pointerActive && event.pointerId === activePointerId) cancelPointerStroke(event);
   });
@@ -725,6 +937,12 @@
   });
 
   interactionSurface.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      undoPainting();
+      return;
+    }
+
     const arrowDirections = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -741,6 +959,7 @@
 
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
+      pushUndoState();
       placeSplatter(keyboardCursor);
       persistPainting();
       announce("Keyboard splatter placed.");
@@ -787,6 +1006,8 @@
     button.addEventListener("click", () => setColor(button.dataset.color));
   });
 
+  undoButton?.addEventListener("click", undoPainting);
+
   if (palettePhoto) {
     preparePaletteLookup();
     palettePhoto.addEventListener("click", samplePaletteColor);
@@ -813,5 +1034,6 @@
   }
 
   setColor(COLOR_VALUES[0], false);
+  updateUndoButton();
   resizeCanvas();
 })();

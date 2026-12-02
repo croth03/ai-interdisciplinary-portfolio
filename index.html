@@ -18,7 +18,7 @@
         class="paint-hit-region"
         tabindex="0"
         role="application"
-        aria-label="Unified painting surface for ROTH and CHRISTOPHER"
+        aria-label="Paintable hanging letter canvases spelling ROTH and CHRISTOPHER"
         aria-describedby="paint-instructions"
       ></div>
 
@@ -64,9 +64,11 @@
 
       </div>
 
+      <button class="undo-paint-button" id="undo-paint" type="button" disabled aria-disabled="true">Undo paint</button>
+
       <details class="shortcut-guide name-shortcut-guide" id="paint-instructions">
-        <summary>Keyboard painting</summary>
-        <p>Click the palette photograph to sample its exact color. Focus the painting area, use the arrows to move, Space or Enter to splatter, and Shift + Arrow to brush. R selects Random; [ and ] change size; Delete resets; Escape exits.</p>
+        <summary>How to paint the name</summary>
+        <p>Choose a color from the palette, then move over a hanging letter canvas. When the cursor becomes a paintbrush, click for a splatter or drag to brush. Keyboard: arrows move, Space or Enter splatters, Shift + Arrow brushes, R selects Random, [ and ] change size, Ctrl + Z undoes, and Delete resets.</p>
       </details>
 
       <p id="paint-status" class="sr-only" aria-live="polite"></p>
