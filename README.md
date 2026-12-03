@@ -1,12 +1,24 @@
 # AI for Interdisciplinary Design Portfolio
 
-A three-page static portfolio built with HTML, CSS, and JavaScript. It is designed to run without a backend and to deploy under a GitHub Pages repository subdirectory.
+A static interactive portfolio built with HTML, CSS, and JavaScript. It is designed to run without a backend and to deploy under a GitHub Pages repository subdirectory.
 
 ## Pages
 
 - `index.html` — interactive name-painting homepage and project navigation
+- `depth-perception.html` — Depth Perception game-design showcase
 - `album.html` — Album Art — Seasons of Solitude
 - `workspace.html` — 2035 Creative Workspace
+- `final-project.html` — Portfolio as Interface final-project case study
+
+## Portfolio styles
+
+The experience switcher offers three coordinated presentations without duplicating the project content:
+
+- **Editorial** — a restrained black-and-white layout with clean typographic letter surfaces
+- **Canvas Gallery** — hanging canvases, framed project paintings, and painterly image reveals
+- **Ultra Modern** — ombré color tiles, a geometric letter system, straight-line pen marks, shapes, and repeating patterns
+
+Background and text settings are remembered independently for each style in the browser. The selected style follows the visitor onto project pages.
 
 ## Local preview
 
@@ -38,11 +50,11 @@ All links and asset paths are relative, so the site works when GitHub Pages host
 
 ## Painting controls
 
-- Choose **Splatter** and click or tap to place one randomly selected splatter.
-- Choose **Brush** and drag to paint with randomly selected brush textures.
-- Select one of the ten palette colors, or choose **Random**.
-- Adjust the Size slider, reset the artwork, or save the full painted name as a PNG.
-- Focus the canvas for keyboard mode. Arrow keys move the cursor; Space or Enter stamps; Shift + Arrow paints continuously; 1–0 selects colors; R chooses Random; [ and ] change size; Escape exits.
+- Editorial and Canvas Gallery provide Pencil and Brush tools.
+- Ultra Modern replaces paint textures with Pen, Shapes, and Patterns.
+- Select color directly from the photographic palette or the ombré swatches; Black and White remain available in every style.
+- Click or tap to place a mark, drag to draw or repeat, and use Undo to remove the previous action.
+- Focus the name surface for keyboard mode. Arrow keys move the cursor; Space or Enter places a mark; Shift + Arrow draws or repeats; R chooses Random; [ and ] change size; Ctrl + Z undoes; Delete resets; Escape exits.
 
 Painting is stored in `sessionStorage`, so it remains when navigating among the three pages in the same browser tab.
 
@@ -55,4 +67,4 @@ The original project assets remain at the project root and are referenced withou
 - `wOrkspace_1080p upscaled.mp4`
 - `wOrkspace_Entrance.png`, `wOrkspace_Commons.png`, `wOrkspace_Contact_Sheet.png`
 
-No replacement artwork or external libraries are used.
+Theme treatments, supporting backgrounds, interface imagery, and final-project documentation are organized under `assets/`. The site does not require external JavaScript libraries.

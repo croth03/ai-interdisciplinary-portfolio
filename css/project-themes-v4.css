@@ -1,0 +1,786 @@
+/* Project-page expressions for the three persistent portfolio themes. */
+
+body.project-page {
+  --project-ink: var(--ink, #f4f1eb);
+  box-sizing: border-box;
+  min-width: 0;
+  padding-top: var(--theme-controller-offset, 68px);
+  overflow-x: hidden;
+  color: var(--project-ink);
+  background-color: #050505;
+  transition: background-color 480ms ease, color 320ms ease;
+}
+
+body.project-page *,
+body.project-page *::before,
+body.project-page *::after {
+  box-sizing: border-box;
+}
+
+body.project-page .wrap {
+  width: min(calc(100% - clamp(36px, 6vw, 104px)), 1480px);
+}
+
+body.project-page .site-header,
+body.project-page .project-main,
+body.project-page .site-footer {
+  position: relative;
+  z-index: 2;
+}
+
+body.project-page .site-header {
+  min-height: 78px;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.2));
+}
+
+body.project-page .project-home,
+body.project-page .header-note,
+body.project-page .project-next a,
+body.project-page .site-footer a {
+  color: var(--project-ink);
+}
+
+body.project-page .project-home {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  color: var(--project-ink);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+body.project-page .project-home-mark {
+  display: grid;
+  width: 2.5rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  font-size: .68rem;
+  letter-spacing: -.04em;
+  line-height: 1;
+  box-shadow: inset 0 1px rgba(255,255,255,.12);
+  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+body.project-page .project-home:hover .project-home-mark,
+body.project-page .project-home:focus-visible .project-home-mark {
+  transform: translateY(-2px);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: inset 0 1px rgba(255,255,255,.18), 0 7px 16px rgba(0,0,0,.24);
+}
+
+body.project-page .project-main {
+  padding-block: clamp(3.5rem, 7vw, 7.2rem) clamp(4.5rem, 8vw, 8rem);
+}
+
+body.project-page .project-description,
+body.project-page .media-note,
+body.project-page .embed-note,
+body.project-page figcaption,
+body.project-page .site-footer {
+  color: var(--muted, rgba(244,241,235,.68));
+}
+
+body.project-page img,
+body.project-page video,
+body.project-page iframe {
+  max-width: 100%;
+}
+
+body.project-page .feature-art img,
+body.project-page .supporting-art img,
+body.project-page .workspace-still img,
+body.project-page .depth-feature img {
+  display: block;
+  width: 100%;
+}
+
+html[data-background] body.project-page {
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: fixed;
+}
+
+/* Background presets: Editorial */
+html[data-site-mode="editorial"][data-background="default"] body.project-page,
+html[data-site-mode="editorial"][data-background="ink"] body.project-page {
+  background-color: #020202;
+  background-image: radial-gradient(circle at 50% -14rem, rgba(255,255,255,.06), transparent 44rem);
+}
+
+html[data-site-mode="editorial"][data-background="depth"] body.project-page {
+  background-image: linear-gradient(rgba(0,0,0,.76), rgba(0,0,0,.94)), url("../assets/depth/depth-perception-hero.png");
+}
+
+html[data-site-mode="editorial"][data-background="ambient1"] body.project-page {
+  background-image: linear-gradient(rgba(0,0,0,.56), rgba(0,0,0,.82)), url("../assets/v5/backgrounds/editorial-ambient-01.png");
+}
+
+html[data-site-mode="editorial"][data-background="workspace"] body.project-page {
+  background-image: linear-gradient(rgba(0,0,0,.8), rgba(0,0,0,.95)), url("../wOrkspace_Commons.png");
+}
+
+html[data-site-mode="editorial"][data-background="ambient2"] body.project-page {
+  background-image: linear-gradient(rgba(0,0,0,.62), rgba(0,0,0,.84)), url("../assets/v5/backgrounds/editorial-ambient-02.png");
+}
+
+html[data-site-mode="editorial"][data-background="album"] body.project-page {
+  background-image: linear-gradient(rgba(0,0,0,.7), rgba(0,0,0,.95)), url("../aLbum_cover.png");
+}
+
+html[data-site-mode="editorial"][data-background="color"] body.project-page {
+  background-color: var(--user-background-color, #151515);
+  background-image: linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.48));
+}
+
+/* Background presets: Gallery. The generated wall remains optional; gradients are the fallback. */
+html[data-site-mode="gallery"][data-background="default"] body.project-page,
+html[data-site-mode="gallery"][data-background="ink"] body.project-page {
+  background-color: #211b17;
+  background-image:
+    linear-gradient(rgba(25,20,17,.28), rgba(16,12,10,.56)),
+    url("../assets/v4/gallery/gallery-wall.png"),
+    radial-gradient(circle at 55% 0, rgba(255,224,180,.16), transparent 48rem),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 5px);
+}
+
+html[data-site-mode="gallery"][data-background="depth"] body.project-page {
+  background-image: linear-gradient(rgba(27,20,14,.76), rgba(17,12,9,.92)), url("../assets/gallery/depth-perception-painted.png");
+}
+
+html[data-site-mode="gallery"][data-background="ambient1"] body.project-page {
+  background-image: linear-gradient(rgba(14,4,7,.26), rgba(14,4,7,.64)), url("../assets/v5/backgrounds/gallery-ambient-01.png");
+}
+
+html[data-site-mode="gallery"][data-background="workspace"] body.project-page {
+  background-image: linear-gradient(rgba(27,20,14,.78), rgba(17,12,9,.93)), url("../assets/gallery/workspace-painted.png");
+}
+
+html[data-site-mode="gallery"][data-background="ambient2"] body.project-page {
+  background-image: linear-gradient(rgba(31,10,10,.3), rgba(18,7,8,.68)), url("../assets/v5/backgrounds/gallery-ambient-02.png");
+}
+
+html[data-site-mode="gallery"][data-background="album"] body.project-page {
+  background-image: linear-gradient(rgba(27,20,14,.7), rgba(17,12,9,.93)), url("../assets/gallery/album-painted.png");
+}
+
+html[data-site-mode="gallery"][data-background="color"] body.project-page {
+  background-color: var(--user-background-color, #2a211b);
+  background-image:
+    linear-gradient(90deg, rgba(0,0,0,.28), transparent 45%, rgba(0,0,0,.17)),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 5px);
+}
+
+/* Background presets: Modern */
+html[data-site-mode="modern"][data-background="default"] body.project-page,
+html[data-site-mode="modern"][data-background="ink"] body.project-page {
+  background-color: #07080e;
+  background-image: linear-gradient(rgba(4,5,10,.42), rgba(4,5,10,.64)), url("../assets/modern/architecture-background.png");
+}
+
+html[data-site-mode="modern"][data-background="depth"] body.project-page {
+  background-image: linear-gradient(rgba(4,5,10,.62), rgba(4,5,10,.84)), url("../assets/modern/depth-modern.png");
+}
+
+html[data-site-mode="modern"][data-background="ambient1"] body.project-page {
+  background-image: linear-gradient(rgba(4,5,10,.36), rgba(4,5,10,.72)), url("../assets/v5/backgrounds/modern-ambient-01.png");
+}
+
+html[data-site-mode="modern"][data-background="workspace"] body.project-page {
+  background-image: linear-gradient(rgba(4,5,10,.62), rgba(4,5,10,.86)), url("../assets/modern/workspace-modern.png");
+}
+
+html[data-site-mode="modern"][data-background="ambient2"] body.project-page {
+  background-image: linear-gradient(rgba(4,5,10,.34), rgba(4,5,10,.72)), url("../assets/v5/backgrounds/modern-ambient-02.png");
+}
+
+html[data-site-mode="modern"][data-background="album"] body.project-page {
+  background-image: linear-gradient(rgba(4,5,10,.58), rgba(4,5,10,.86)), url("../assets/modern/album-modern.png");
+}
+
+html[data-site-mode="modern"][data-background="color"] body.project-page {
+  background-color: var(--user-background-color, #101224);
+  background-image:
+    linear-gradient(135deg, rgba(255,255,255,.055) 0 1px, transparent 1px 48%, rgba(121,80,255,.14) 48% 49%, transparent 49%),
+    linear-gradient(rgba(4,5,10,.4), rgba(4,5,10,.72));
+  background-size: 170px 170px, auto;
+}
+
+/* EDITORIAL — strict monochrome, large type and unadorned rectangular media. */
+html[data-site-mode="editorial"] body.project-page {
+  --line: rgba(255,255,255,.22);
+  --muted: color-mix(in srgb, var(--project-ink) 68%, transparent);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+html[data-site-mode="editorial"] body.project-page .site-header {
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+
+html[data-site-mode="editorial"] body.project-page .project-intro {
+  grid-template-columns: minmax(0,1.25fr) minmax(320px,.75fr);
+  align-items: start;
+  padding-top: clamp(1rem,3vw,3rem);
+  border-top: 2px solid var(--project-ink);
+}
+
+html[data-site-mode="editorial"] body.project-page .project-intro h1,
+html[data-site-mode="editorial"] body.project-page .section-heading h2 {
+  color: var(--project-ink);
+  font-family: Arial Black, Helvetica Neue, Arial, sans-serif;
+  font-style: normal;
+  font-weight: 950;
+  letter-spacing: -.065em;
+  line-height: .88;
+  text-transform: uppercase;
+}
+
+html[data-site-mode="editorial"] body.project-page .project-intro h1 {
+  max-width: 11ch;
+  font-size: clamp(4.1rem, 9.5vw, 10rem);
+}
+
+html[data-site-mode="editorial"] body.project-page .project-intro h1 em {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+html[data-site-mode="editorial"] body.project-page .project-intro h1 span,
+html[data-site-mode="editorial"] body.project-page .section-heading h2 span,
+html[data-site-mode="editorial"] body.project-page .eyebrow {
+  color: inherit;
+}
+
+html[data-site-mode="editorial"] body.project-page .eyebrow {
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+html[data-site-mode="editorial"] body.project-page .project-description {
+  border-top: 1px solid var(--line);
+  padding-top: 1.4rem;
+  color: var(--muted);
+}
+
+html[data-site-mode="editorial"] body.project-page .feature-art,
+html[data-site-mode="editorial"] body.project-page .depth-feature,
+html[data-site-mode="editorial"] body.project-page .supporting-art,
+html[data-site-mode="editorial"] body.project-page .workspace-still {
+  border: 0;
+  background: #080808;
+  box-shadow: none;
+}
+
+html[data-site-mode="editorial"] body.project-page .feature-art img,
+html[data-site-mode="editorial"] body.project-page .depth-feature img,
+html[data-site-mode="editorial"] body.project-page .supporting-art img,
+html[data-site-mode="editorial"] body.project-page .workspace-still img,
+html[data-site-mode="editorial"] body.project-page .video-frame,
+html[data-site-mode="editorial"] body.project-page .site-embed-shell {
+  border: 1px solid rgba(255,255,255,.42);
+  border-radius: 0;
+  box-shadow: 0 28px 80px rgba(0,0,0,.5);
+}
+
+html[data-site-mode="editorial"] body.project-page figcaption {
+  border-top: 5px solid var(--project-ink);
+  padding: .8rem 0 0;
+  color: var(--project-ink);
+  font-weight: 850;
+}
+
+html[data-site-mode="editorial"] body.project-page .project-link-primary,
+html[data-site-mode="editorial"] body.project-page .project-next a {
+  border-color: var(--project-ink);
+  color: var(--project-ink);
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+/* GALLERY — illuminated wall, carved frames, brass labels and physical depth. */
+html[data-site-mode="gallery"] body.project-page {
+  --line: rgba(213,176,121,.36);
+  --muted: color-mix(in srgb, var(--project-ink) 68%, transparent);
+  color: var(--project-ink);
+  font-family: Georgia, Times New Roman, serif;
+}
+
+html[data-site-mode="gallery"] body.project-page::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 24% 0, rgba(255,227,187,.1), transparent 30rem),
+    radial-gradient(ellipse at 76% 0, rgba(255,227,187,.09), transparent 34rem),
+    linear-gradient(90deg, rgba(0,0,0,.18), transparent 28%, rgba(0,0,0,.1) 72%, rgba(0,0,0,.26));
+  mix-blend-mode: screen;
+  opacity: .72;
+}
+
+html[data-site-mode="gallery"] body.project-page .site-header {
+  border-bottom: 1px solid #8e663d;
+  box-shadow: 0 8px 18px rgba(0,0,0,.24);
+}
+
+html[data-site-mode="gallery"] body.project-page .header-note,
+html[data-site-mode="gallery"] body.project-page .eyebrow {
+  color: #d7ad70;
+  letter-spacing: .1em;
+}
+
+html[data-site-mode="gallery"] body.project-page .project-intro {
+  position: relative;
+  padding: clamp(2rem,4vw,4rem);
+  border: 1px solid rgba(195,148,87,.48);
+  background: linear-gradient(135deg,rgba(42,31,23,.9),rgba(19,14,11,.72));
+  box-shadow: 0 32px 70px rgba(0,0,0,.42), inset 0 0 0 3px rgba(255,226,181,.045);
+}
+
+html[data-site-mode="gallery"] body.project-page .project-intro h1,
+html[data-site-mode="gallery"] body.project-page .section-heading h2 {
+  color: var(--project-ink);
+  font-family: Georgia, Times New Roman, serif;
+  font-weight: 500;
+  letter-spacing: -.045em;
+  line-height: .92;
+  text-shadow: 0 3px 0 #4c3828, 0 16px 34px rgba(0,0,0,.75);
+}
+
+html[data-site-mode="gallery"] body.project-page .project-intro h1 span,
+html[data-site-mode="gallery"] body.project-page .section-heading h2 span {
+  color: inherit;
+}
+
+html[data-site-mode="gallery"] body.project-page .feature-art,
+html[data-site-mode="gallery"] body.project-page .depth-feature,
+html[data-site-mode="gallery"] body.project-page .supporting-art,
+html[data-site-mode="gallery"] body.project-page .workspace-still {
+  position: relative;
+  border: 12px ridge #a87942;
+  padding: 8px;
+  background: #27180e;
+  box-shadow:
+    20px 30px 34px rgba(0,0,0,.58),
+    inset 0 0 0 2px rgba(255,225,176,.34);
+  transform-origin: 50% -40px;
+}
+
+html[data-site-mode="gallery"] body.project-page .feature-art img,
+html[data-site-mode="gallery"] body.project-page .depth-feature img,
+html[data-site-mode="gallery"] body.project-page .supporting-art img,
+html[data-site-mode="gallery"] body.project-page .workspace-still img {
+  border: 0;
+}
+
+html[data-site-mode="gallery"] body.project-page .feature-art::before,
+html[data-site-mode="gallery"] body.project-page .depth-feature::before,
+html[data-site-mode="gallery"] body.project-page .supporting-art::before,
+html[data-site-mode="gallery"] body.project-page .workspace-still::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -78px;
+  left: 12%;
+  width: 76%;
+  height: 72px;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0 L0 100 M50 0 L100 100' fill='none' stroke='%23d9b47d' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+html[data-site-mode="gallery"] body.project-page .feature-art::after,
+html[data-site-mode="gallery"] body.project-page .depth-feature::after,
+html[data-site-mode="gallery"] body.project-page .supporting-art::after,
+html[data-site-mode="gallery"] body.project-page .workspace-still::after {
+  content: "";
+  position: absolute;
+  top: -88px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%,#f5d6a4,#7a4e26 62%,#1a1009);
+  box-shadow: 0 4px 7px rgba(0,0,0,.7);
+}
+
+html[data-site-mode="gallery"] body.project-page .feature-art figcaption,
+html[data-site-mode="gallery"] body.project-page .depth-feature figcaption,
+html[data-site-mode="gallery"] body.project-page .supporting-art figcaption,
+html[data-site-mode="gallery"] body.project-page .workspace-still figcaption {
+  width: fit-content;
+  max-width: 90%;
+  margin: 18px auto -70px;
+  border: 1px solid #6e4625;
+  padding: .72rem 1.35rem;
+  background: linear-gradient(100deg,#8d5b2e,#d7ad6a 48%,#946033);
+  box-shadow: 0 8px 16px rgba(0,0,0,.44), inset 0 1px rgba(255,241,206,.54);
+  color: #29190e;
+  font-weight: 700;
+  letter-spacing: .055em;
+  text-align: center;
+}
+
+html[data-site-mode="gallery"] body.project-page .feature-art,
+html[data-site-mode="gallery"] body.project-page .depth-feature,
+html[data-site-mode="gallery"] body.project-page .supporting-art,
+html[data-site-mode="gallery"] body.project-page .workspace-still {
+  margin-top: 6rem;
+  margin-bottom: clamp(8rem,12vw,12rem);
+}
+
+html[data-site-mode="gallery"] body.project-page .video-frame,
+html[data-site-mode="gallery"] body.project-page .site-embed-shell {
+  border: 12px ridge #9c7040;
+  border-radius: 0;
+  padding: 8px;
+  background: #21150d;
+  box-shadow: 20px 32px 54px rgba(0,0,0,.56), inset 0 0 0 2px rgba(255,225,176,.3);
+}
+
+html[data-site-mode="gallery"] body.project-page .site-embed-toolbar {
+  background: linear-gradient(#332419,#1b120d);
+  color: #d8bd96;
+}
+
+html[data-site-mode="gallery"] body.project-page .project-link-primary,
+html[data-site-mode="gallery"] body.project-page .project-next a {
+  border: 1px solid #a77a46;
+  padding: .65rem .9rem;
+  background: linear-gradient(#34271d,#211810);
+  color: var(--project-ink);
+  box-shadow: 0 8px 16px rgba(0,0,0,.32);
+  text-decoration: none;
+}
+
+/* MODERN — architectural backdrop, geometric type and acrylic media planes. */
+html[data-site-mode="modern"] body.project-page {
+  --line: rgba(136,211,255,.28);
+  --muted: color-mix(in srgb, var(--project-ink) 68%, transparent);
+  color: var(--project-ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+html[data-site-mode="modern"] body.project-page::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 25%,rgba(91,220,255,.09),transparent 30rem),
+    radial-gradient(circle at 82% 12%,rgba(235,67,200,.11),transparent 34rem);
+}
+
+html[data-site-mode="modern"] body.project-page .site-header {
+  border-bottom-color: rgba(175,161,255,.36);
+  background: rgba(8,9,16,.34);
+  backdrop-filter: blur(16px);
+}
+
+html[data-site-mode="modern"] body.project-page .project-intro,
+html[data-site-mode="modern"] body.project-page .artifact-section,
+html[data-site-mode="modern"] body.project-page .workspace-gallery,
+html[data-site-mode="modern"] body.project-page .video-section,
+html[data-site-mode="modern"] body.project-page .embedded-project {
+  position: relative;
+  border: 1px solid rgba(175,161,255,.36);
+  border-radius: 24px 4px 24px 4px;
+  padding: clamp(1.5rem,3.5vw,3.6rem);
+  background:
+    linear-gradient(145deg,rgba(255,255,255,.11),rgba(104,78,174,.035) 52%,rgba(8,10,18,.22)),
+    rgba(10,12,22,.54);
+  box-shadow: 0 30px 80px rgba(0,0,0,.4), inset 0 1px rgba(255,255,255,.14);
+  backdrop-filter: blur(22px) saturate(1.18);
+}
+
+html[data-site-mode="modern"] body.project-page .project-intro h1,
+html[data-site-mode="modern"] body.project-page .section-heading h2 {
+  color: var(--project-ink);
+  font-family: Arial Black, Helvetica Neue, Arial, sans-serif;
+  font-weight: 900;
+  letter-spacing: -.07em;
+  line-height: .88;
+  text-transform: uppercase;
+}
+
+html[data-site-mode="modern"] body.project-page .project-intro h1 {
+  max-width: 10ch;
+  font-size: clamp(3.8rem,5.4vw,6.2rem);
+}
+
+html[data-site-mode="modern"] body.project-page .project-intro h1 span,
+html[data-site-mode="modern"] body.project-page .section-heading h2 span {
+  background: linear-gradient(135deg,#f6f2ec 8%,#a879ff 34%,#f044bd 59%,#5ce4ff 86%);
+  background-clip: text;
+  color: transparent;
+}
+
+html[data-site-mode="modern"] body.project-page .eyebrow {
+  color: #70e3ff;
+}
+
+html[data-site-mode="modern"] body.project-page .feature-art,
+html[data-site-mode="modern"] body.project-page .depth-feature,
+html[data-site-mode="modern"] body.project-page .supporting-art,
+html[data-site-mode="modern"] body.project-page .workspace-still,
+html[data-site-mode="modern"] body.project-page .video-frame,
+html[data-site-mode="modern"] body.project-page .site-embed-shell {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(154,207,255,.55);
+  border-radius: 22px 4px 22px 4px;
+  padding: clamp(8px,1vw,14px);
+  background: linear-gradient(145deg,rgba(255,255,255,.14),rgba(86,69,157,.08)),rgba(9,11,21,.56);
+  box-shadow:
+    0 34px 80px rgba(0,0,0,.45),
+    inset 0 1px rgba(255,255,255,.26),
+    0 0 30px rgba(98,90,255,.18);
+  backdrop-filter: blur(18px);
+}
+
+html[data-site-mode="modern"] body.project-page .feature-art::after,
+html[data-site-mode="modern"] body.project-page .depth-feature::after,
+html[data-site-mode="modern"] body.project-page .supporting-art::after,
+html[data-site-mode="modern"] body.project-page .workspace-still::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  left: -40%;
+  width: 48%;
+  height: 170%;
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent);
+  transform: rotate(22deg);
+  pointer-events: none;
+}
+
+html[data-site-mode="modern"] body.project-page figcaption {
+  padding: .9rem .45rem .2rem;
+  color: var(--project-ink);
+}
+
+html[data-site-mode="modern"] body.project-page .site-embed-toolbar {
+  border-radius: 12px 2px 12px 2px;
+  background: rgba(11,13,26,.84);
+}
+
+html[data-site-mode="modern"] body.project-page .project-link-primary,
+html[data-site-mode="modern"] body.project-page .project-next a {
+  border: 1px solid rgba(151,196,255,.5);
+  border-radius: 10px 2px 10px 2px;
+  padding: .66rem .95rem;
+  background: rgba(255,255,255,.045);
+  color: var(--project-ink);
+  box-shadow: inset 0 1px rgba(255,255,255,.12),0 0 18px rgba(100,82,255,.12);
+  text-decoration: none;
+}
+
+html[data-site-mode="modern"] body.project-page .project-next {
+  border-top-color: rgba(143,202,255,.34);
+}
+
+/* Responsive pages retain the current theme instead of reverting to the legacy shell. */
+@media (max-width: 980px) {
+  body.project-page {
+    padding-top: var(--theme-controller-offset, 68px);
+  }
+
+  body.project-page .wrap {
+    width: min(calc(100% - 36px), 900px);
+  }
+
+  body.project-page .project-main {
+    padding-top: 3rem;
+  }
+
+  body.project-page .project-intro {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  html[data-site-mode="editorial"] body.project-page .project-intro h1,
+  html[data-site-mode="modern"] body.project-page .project-intro h1 {
+    max-width: 12ch;
+    font-size: clamp(3.6rem,12vw,7.2rem);
+  }
+
+  body.project-page .feature-art,
+  body.project-page .depth-feature {
+    width: min(100%,760px);
+  }
+}
+
+@media (max-width: 720px) {
+  body.project-page {
+    min-width: 0;
+    padding-top: var(--theme-controller-offset, 58px);
+    background-attachment: scroll;
+  }
+
+  body.project-page .wrap {
+    width: calc(100% - 28px);
+  }
+
+  body.project-page .site-header {
+    min-height: 66px;
+    gap: .75rem;
+  }
+
+  body.project-page .header-note {
+    max-width: 55%;
+    font-size: .68rem;
+    text-align: right;
+  }
+
+  body.project-page .project-home {
+    gap: .55rem;
+    font-size: .66rem;
+  }
+
+  body.project-page .project-home-mark {
+    width: 2.15rem;
+    font-size: .6rem;
+  }
+
+  body.project-page .project-main {
+    padding-block: 2.5rem 4rem;
+  }
+
+  body.project-page .project-intro {
+    margin-bottom: 4rem;
+  }
+
+  body.project-page .project-intro h1,
+  html[data-site-mode="editorial"] body.project-page .project-intro h1,
+  html[data-site-mode="modern"] body.project-page .project-intro h1 {
+    max-width: 100%;
+    font-size: clamp(2.8rem,14vw,5rem);
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  body.project-page .project-description {
+    font-size: 1rem;
+  }
+
+  body.project-page .artifact-grid,
+  body.project-page .workspace-grid {
+    grid-template-columns: 1fr;
+    gap: 3.2rem;
+  }
+
+  body.project-page .workspace-still.contact-sheet {
+    grid-column: 1;
+    width: 100%;
+  }
+
+  html[data-site-mode="gallery"] body.project-page .project-intro,
+  html[data-site-mode="modern"] body.project-page .project-intro,
+  html[data-site-mode="modern"] body.project-page .artifact-section,
+  html[data-site-mode="modern"] body.project-page .workspace-gallery,
+  html[data-site-mode="modern"] body.project-page .video-section,
+  html[data-site-mode="modern"] body.project-page .embedded-project {
+    padding: 1.25rem;
+  }
+
+  html[data-site-mode="gallery"] body.project-page .feature-art,
+  html[data-site-mode="gallery"] body.project-page .depth-feature,
+  html[data-site-mode="gallery"] body.project-page .supporting-art,
+  html[data-site-mode="gallery"] body.project-page .workspace-still {
+    border-width: 7px;
+    padding: 5px;
+    margin-top: 2rem;
+    margin-bottom: 5rem;
+  }
+
+  html[data-site-mode="gallery"] body.project-page .feature-art::before,
+  html[data-site-mode="gallery"] body.project-page .feature-art::after,
+  html[data-site-mode="gallery"] body.project-page .depth-feature::before,
+  html[data-site-mode="gallery"] body.project-page .depth-feature::after,
+  html[data-site-mode="gallery"] body.project-page .supporting-art::before,
+  html[data-site-mode="gallery"] body.project-page .supporting-art::after,
+  html[data-site-mode="gallery"] body.project-page .workspace-still::before,
+  html[data-site-mode="gallery"] body.project-page .workspace-still::after {
+    display: none;
+  }
+
+  html[data-site-mode="gallery"] body.project-page .feature-art figcaption,
+  html[data-site-mode="gallery"] body.project-page .depth-feature figcaption,
+  html[data-site-mode="gallery"] body.project-page .supporting-art figcaption,
+  html[data-site-mode="gallery"] body.project-page .workspace-still figcaption {
+    max-width: 100%;
+    margin: 10px auto -42px;
+    padding: .6rem .8rem;
+    font-size: .68rem;
+  }
+
+  html[data-site-mode="gallery"] body.project-page .video-frame,
+  html[data-site-mode="gallery"] body.project-page .site-embed-shell {
+    border-width: 7px;
+    padding: 4px;
+  }
+
+  html[data-site-mode="modern"] body.project-page .feature-art,
+  html[data-site-mode="modern"] body.project-page .depth-feature,
+  html[data-site-mode="modern"] body.project-page .supporting-art,
+  html[data-site-mode="modern"] body.project-page .workspace-still,
+  html[data-site-mode="modern"] body.project-page .video-frame,
+  html[data-site-mode="modern"] body.project-page .site-embed-shell {
+    border-radius: 14px 3px 14px 3px;
+    padding: 6px;
+  }
+
+  body.project-page .project-links,
+  body.project-page .site-embed-toolbar,
+  body.project-page .project-next,
+  body.project-page .site-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  body.project-page .site-embed-toolbar a {
+    white-space: normal;
+  }
+
+  body.project-page .site-embed {
+    height: 70vh;
+    min-height: 460px;
+  }
+}
+
+@media (max-width: 400px) {
+  body.project-page .wrap {
+    width: calc(100% - 22px);
+  }
+
+  body.project-page .project-intro h1,
+  html[data-site-mode="editorial"] body.project-page .project-intro h1,
+  html[data-site-mode="modern"] body.project-page .project-intro h1 {
+    font-size: clamp(2.45rem,12vw,4rem);
+  }
+
+  body.project-page .project-intro,
+  html[data-site-mode="gallery"] body.project-page .project-intro,
+  html[data-site-mode="modern"] body.project-page .project-intro {
+    padding-inline: .9rem;
+  }
+
+  body.project-page .site-embed {
+    min-height: 420px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.project-page,
+  body.project-page * {
+    transition-duration: .01ms !important;
+  }
+}

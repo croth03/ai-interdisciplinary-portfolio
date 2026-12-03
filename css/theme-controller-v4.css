@@ -1,0 +1,220 @@
+/* Shared pull-down theme controller used on every portfolio page. */
+.legacy-theme-control { display: none !important; }
+
+.theme-controller {
+  --controller-surface: rgba(4, 4, 5, .92);
+  --controller-line: rgba(255, 255, 255, .44);
+  --controller-active: #f5f4f0;
+  --controller-active-ink: #080808;
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  left: 50%;
+  width: min(780px, calc(100% - 32px));
+  color: #f7f6f2;
+  font-family: Arial, Helvetica, sans-serif;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .28));
+}
+
+.theme-tabs {
+  display: flex;
+  min-height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--controller-line);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  background: var(--controller-surface);
+  backdrop-filter: blur(20px) saturate(1.1);
+}
+
+.theme-tab {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  align-items: stretch;
+  border-right: 1px solid var(--controller-line);
+  transition: flex 420ms cubic-bezier(.2, .78, .2, 1), background 220ms ease;
+}
+
+.theme-tab:last-child { border-right: 0; }
+.theme-tab.is-active {
+  flex: 2.15 1 0;
+  background: var(--controller-active);
+  color: var(--controller-active-ink);
+}
+
+.theme-tab-title,
+.theme-tab-options button,
+.theme-palette-question button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.theme-tab-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0 1rem;
+  font-size: .76rem;
+  font-weight: 850;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.theme-tab-title:focus-visible,
+.theme-tab-options button:focus-visible,
+.theme-palette-question button:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: -4px;
+}
+
+.theme-tab-options {
+  display: flex;
+  width: 0;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: width 420ms cubic-bezier(.2, .78, .2, 1), max-width 420ms cubic-bezier(.2, .78, .2, 1), opacity 180ms ease 80ms;
+}
+
+.theme-tab.is-active .theme-tab-options {
+  width: 214px;
+  max-width: 214px;
+  opacity: 1;
+}
+
+.theme-tab-options button {
+  min-width: 107px;
+  border-left: 1px solid currentColor;
+  padding: .32rem .55rem;
+  text-align: left;
+}
+
+.theme-tab-options b,
+.theme-tab-options span { display: block; }
+.theme-tab-options b {
+  font-size: .58rem;
+  font-weight: 850;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.theme-tab-options span {
+  margin-top: .1rem;
+  font-size: .64rem;
+  opacity: .68;
+}
+
+.theme-palette-question {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 5px);
+  left: 50%;
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: .36rem;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--controller-line);
+  border-radius: 999px;
+  padding: .28rem .34rem .28rem .72rem;
+  background: var(--controller-surface);
+  color: #f7f6f2;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .38);
+  font-size: .66rem;
+  font-weight: 760;
+  transform: translateX(-50%);
+  backdrop-filter: blur(18px) saturate(1.1);
+}
+
+.theme-palette-question[hidden] { display: none; }
+
+.theme-palette-question button {
+  min-width: 42px;
+  min-height: 27px;
+  border: 1px solid rgba(255, 255, 255, .36);
+  border-radius: 999px;
+  padding: .2rem .48rem;
+  font-size: .58rem;
+  font-weight: 850;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.theme-palette-question button:hover,
+.theme-palette-question button:focus-visible {
+  background: #f7f6f2;
+  color: #080808;
+}
+
+html[data-site-mode="gallery"] .theme-controller {
+  --controller-surface: linear-gradient(#33291f, #17120e);
+  --controller-line: rgba(205, 164, 107, .72);
+  --controller-active: linear-gradient(135deg, #f2dfc2, #cda577);
+  --controller-active-ink: #332219;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+html[data-site-mode="modern"] .theme-controller {
+  --controller-surface: linear-gradient(145deg, rgba(22, 20, 35, .94), rgba(7, 8, 14, .9));
+  --controller-line: rgba(190, 170, 255, .56);
+  --controller-active: linear-gradient(135deg, #d8c1ff, #9862ff 55%, #d857d5);
+  --controller-active-ink: #16101d;
+}
+html[data-site-mode="modern"] .theme-tabs {
+  box-shadow: inset 0 -1px rgba(255,255,255,.08), 0 0 24px rgba(139, 91, 255, .18);
+}
+
+.corner-palette.is-awaiting-color,
+.modern-command-console.is-awaiting-color,
+.editorial-command-bar.is-awaiting-color {
+  outline: 3px solid #ffd166;
+  outline-offset: 5px;
+}
+
+@media (max-width: 760px) {
+  .theme-controller { width: 100%; }
+  .theme-tabs {
+    min-height: 46px;
+    border-inline: 0;
+    border-radius: 0 0 15px 15px;
+  }
+  .theme-tab { flex: .82 1 0; }
+  .theme-tab.is-active { flex: 3.15 1 0; }
+  .theme-tab-title {
+    padding-inline: .55rem;
+    font-size: .64rem;
+    letter-spacing: .055em;
+  }
+  .theme-tab.is-active .theme-tab-options { width: 166px; max-width: 166px; }
+  .theme-tab-options button { min-width: 83px; padding: .28rem .36rem; }
+  .theme-tab-options b { font-size: .5rem; }
+  .theme-tab-options span { font-size: .56rem; }
+  .theme-palette-question {
+    top: calc(100% + 4px);
+    min-height: 34px;
+    padding: .24rem .3rem .24rem .58rem;
+    font-size: .6rem;
+  }
+  .theme-palette-question button {
+    min-width: 39px;
+    min-height: 26px;
+    padding-inline: .36rem;
+    font-size: .54rem;
+  }
+}
+
+@media (max-width: 430px) {
+  .theme-tab-title {
+    padding-inline: .2rem;
+    font-size: .5rem;
+    letter-spacing: .015em;
+    white-space: nowrap;
+  }
+  .theme-tab.is-active .theme-tab-title { font-size: .56rem; }
+  .theme-tab.is-active .theme-tab-options { width: 148px; max-width: 148px; }
+  .theme-tab-options button { min-width: 74px; }
+}

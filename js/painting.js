@@ -13,17 +13,34 @@
   const maskContext = maskLayer.getContext("2d");
   const compositeLayer = document.createElement("canvas");
   const compositeContext = compositeLayer.getContext("2d");
+  const galleryMaskScratch = document.createElement("canvas");
+  const galleryMaskContext = galleryMaskScratch.getContext("2d", { willReadFrequently: true });
   const stampScratch = document.createElement("canvas");
   const stampContext = stampScratch.getContext("2d", { willReadFrequently: false });
   const sheet = new Image();
   const paletteButtons = [...document.querySelectorAll("[data-color]")];
+  const toolButtons = [...document.querySelectorAll("[data-paint-tool]")];
   const palettePhoto = document.querySelector(".palette-photo");
+  const galleryInstallation = document.querySelector(".gallery-roth-installation");
   const paletteSampleMarker = document.querySelector(".palette-sample-marker");
   const undoButton = document.querySelector("#undo-paint");
   const status = document.querySelector("#paint-status");
   const paletteColorMap = window.PALETTE_COLOR_MAP;
+  const galleryToolCursor = document.createElement("img");
+  const GALLERY_CURSOR_SOURCES = Object.freeze({
+    pencil: "assets/ui/gallery-pencil-photo.png",
+    brush: "assets/ui/gallery-brush-photo.png"
+  });
 
-  const STORAGE_KEY = "christopher-roth-portfolio-painting-v1";
+  galleryToolCursor.className = "gallery-tool-cursor is-brush";
+  galleryToolCursor.src = GALLERY_CURSOR_SOURCES.brush;
+  galleryToolCursor.alt = "";
+  galleryToolCursor.setAttribute("aria-hidden", "true");
+  galleryToolCursor.draggable = false;
+  document.body.appendChild(galleryToolCursor);
+  document.documentElement.classList.add("gallery-photo-cursor-ready");
+
+  const STORAGE_KEY = "christopher-roth-portfolio-painting-v2";
   const COLOR_VALUES = [
     "rgb(243, 234, 216)",
     "rgb(239, 71, 111)",
@@ -43,6 +60,7 @@
   const randomColor = () => COLOR_VALUES[randomIndex(COLOR_VALUES.length)];
 
   let selectedColor = COLOR_VALUES[0];
+  let selectedTool = "brush";
   let randomMode = false;
   let paintingSize = 62;
   let automaticSizePending = true;
@@ -58,7 +76,7 @@
   let keyboardActive = false;
   let keyboardCursor = null;
   let keyboardStrokeColor = null;
-  let restoredSession = false;
+  let restoredMode = "";
   let resizeFrame = 0;
   let paletteLookupBytes = null;
   let activePointerId = null;
@@ -73,6 +91,35 @@
   const AUTO_SCROLL_EDGE = 88;
   const AUTO_SCROLL_MAX_SPEED = 980;
   const MAX_UNDO_STATES = 14;
+
+  const currentMode = () => document.documentElement.dataset.siteMode || "editorial";
+  const storageKey = (mode = currentMode()) => `${STORAGE_KEY}-${mode}`;
+
+  function syncGalleryToolCursorAsset() {
+    const cursorTool = selectedTool === "pencil" ? "pencil" : "brush";
+    galleryToolCursor.src = GALLERY_CURSOR_SOURCES[cursorTool];
+    galleryToolCursor.classList.toggle("is-pencil", cursorTool === "pencil");
+    galleryToolCursor.classList.toggle("is-brush", cursorTool === "brush");
+  }
+
+  function hideGalleryToolCursor() {
+    galleryToolCursor.classList.remove("is-visible", "is-active");
+  }
+
+  function updateGalleryToolCursor(event, available) {
+    const supportedTool = selectedTool === "pencil" || selectedTool === "brush";
+    const supportsPointer = event && event.pointerType !== "touch";
+    const visible = currentMode() === "gallery" && supportedTool && supportsPointer && available;
+    if (!visible) {
+      hideGalleryToolCursor();
+      return;
+    }
+
+    galleryToolCursor.style.left = `${event.clientX}px`;
+    galleryToolCursor.style.top = `${event.clientY}px`;
+    galleryToolCursor.classList.add("is-visible");
+    galleryToolCursor.classList.toggle("is-active", pointerActive);
+  }
 
   function announce(message) {
     if (status) status.textContent = message;
@@ -145,106 +192,311 @@
   }
 
   function measureNameGeometry(target, width) {
-    const compact = width <= 720;
-    const pad = clamp(width * 0.022, 10, 28);
-    const stageRect = paintingStage?.getBoundingClientRect();
-    const paletteRect = palettePhoto?.getBoundingClientRect();
-    const paletteRight = stageRect && paletteRect
-      ? paletteRect.right - stageRect.left
-      : width * (compact ? 0.44 : 0.24);
-    const paletteGap = compact ? clamp(width * 0.065, 24, 34) : clamp(width * 0.042, 48, 72);
-    const minimumTextWidth = compact ? 132 : 300;
-    const minimumHorizontalX = compact ? 166 : (width <= 960 ? 236 : 286);
-    const horizontalX = Math.round(clamp(paletteRight + paletteGap, minimumHorizontalX, width - minimumTextWidth));
-    const horizontalY = compact ? 18 : 38;
-    const horizontalWidth = width - horizontalX - pad;
+    const compact = width <= 1100;
+    const mode = currentMode();
+    const pad = clamp(width * 0.022, 10, 32);
+    const panels = [];
 
-    const rothFactor = 4 * 0.72 + 3 * 0.055;
-    const rothSize = Math.min(
-      compact ? 94 : 310,
-      compact ? width * 0.24 : width * 0.22,
-      horizontalWidth / rothFactor
-    );
-    const rothPanelWidth = rothSize * 0.72;
-    const rothPanelHeight = rothSize * 0.88;
-    const rothGap = rothSize * 0.055;
-    const rothOffsets = [0.018, 0.048, 0, 0.032];
-    const rothAngles = [-1.2, 0.75, -0.55, 1.1];
-    const panels = [..."ROTH"].map((letter, index) => ({
-      letter,
-      group: "roth",
-      cx: horizontalX + rothPanelWidth / 2 + index * (rothPanelWidth + rothGap),
-      cy: horizontalY + rothPanelHeight / 2 + rothSize * rothOffsets[index],
-      width: rothPanelWidth,
-      height: rothPanelHeight,
-      rotation: rothAngles[index] * Math.PI / 180,
-      fontSize: rothPanelHeight * 0.66
-    }));
-    const rothBottom = Math.max(...panels.map((panel) => panel.cy + panel.height / 2));
-    const titleX = horizontalX + rothSize * 0.05;
-
-    const verticalSize = compact ? clamp(width * 0.27, 92, 124) : clamp(width * 0.145, 202, 286);
-    const verticalPanelWidth = verticalSize * 0.76;
-    const verticalPanelHeight = verticalSize * 0.66;
-    const verticalGap = verticalSize * 0.028;
-    const measuredPaletteBottom = stageRect && paletteRect ? paletteRect.bottom - stageRect.top : 0;
-    const fallbackTop = compact ? 126 : 224;
-    const verticalTop = Math.max(
-      fallbackTop,
-      Math.round(measuredPaletteBottom - verticalSize * 0.1 + (compact ? 12 : 18))
-    );
-    const verticalBaseX = compact ? 12 + verticalPanelWidth / 2 : 22 + verticalPanelWidth / 2;
-    const verticalOffsets = [0.01, 0.06, -0.015, 0.035, -0.03, 0.07, 0.015, -0.025, 0.05, -0.01, 0.03];
-    const verticalAngles = [-1.1, 0.8, -0.6, 1.25, -0.75, 0.45, -1.2, 0.7, -0.4, 1.05, -0.65];
-    [..."CHRISTOPHER"].forEach((letter, index) => {
-      panels.push({
-        letter,
-        group: "christopher",
-        cx: verticalBaseX + verticalSize * verticalOffsets[index],
-        cy: verticalTop + verticalPanelHeight / 2 + index * (verticalPanelHeight + verticalGap),
-        width: verticalPanelWidth,
-        height: verticalPanelHeight,
-        rotation: verticalAngles[index] * Math.PI / 180,
-        fontSize: verticalPanelHeight * 0.62
+    const addRow = (word, options) => {
+      const letters = [...word];
+      const rowWidth = letters.length * options.panelWidth + (letters.length - 1) * options.gap;
+      const startX = options.centerX - rowWidth / 2 + options.panelWidth / 2;
+      letters.forEach((letter, index) => {
+        const angle = (options.angles?.[index % options.angles.length] || 0) * Math.PI / 180;
+        panels.push({
+          letter,
+          group: options.group,
+          designIndex: index,
+          cx: startX + index * (options.panelWidth + options.gap),
+          cy: options.top + options.panelHeight / 2 + (options.offsets?.[index % options.offsets.length] || 0),
+          width: options.panelWidth,
+          height: options.panelHeight,
+          rotation: angle,
+          fontSize: options.panelHeight * (options.fontScale || 0.64)
+        });
       });
+    };
+
+    /* Every smaller layout uses the exact same themed assets as desktop, but the
+       name deliberately collapses to a single, generous ROTH signature. */
+    if (compact && mode === "editorial") {
+      const panelHeight = clamp(width * 0.29, 112, 224);
+      const panelWidth = Math.min(width - 20, 980);
+      const top = clamp(width * 0.16, 68, 104);
+      panels.push({
+        letter: "ROTH",
+        group: "editorial-compact-signature",
+        designIndex: 0,
+        cx: width / 2,
+        cy: top + panelHeight / 2,
+        width: panelWidth,
+        height: panelHeight,
+        rotation: 0,
+        fontSize: panelHeight * 0.96,
+        stretchToWidth: true
+      });
+      const nameBottom = top + panelHeight;
+      return {
+        compact,
+        panels,
+        titleX: pad,
+        titleTop: nameBottom + 16,
+        headlineWidth: width - pad * 2,
+        nameBottom,
+        contentOffset: pad,
+        paintColumnWidth: panelWidth,
+        contentTop: nameBottom + 112,
+        requiredHeight: Math.max(1680, nameBottom + 1430)
+      };
+    }
+
+    if (compact) {
+      const gap = clamp(width * 0.014, 5, 13);
+      const narrowGallery = mode === "gallery" && width <= 430;
+      const usableWidth = Math.min(width - (narrowGallery ? 46 : pad * 2), 880);
+      const panelWidth = clamp((usableWidth - gap * 3) / 4, 60, 196);
+      const panelHeight = mode === "gallery" ? panelWidth * 1.03 : panelWidth * .9;
+      const rowWidth = panelWidth * 4 + gap * 3;
+      const top = clamp(width * .17, 72, 118);
+      addRow("ROTH", {
+        group: `${mode}-compact-signature`,
+        panelWidth,
+        panelHeight,
+        gap,
+        centerX: width / 2 + (narrowGallery ? 18 : 0),
+        top,
+        angles: mode === "gallery" ? [-4.4, 2.1, -2.8, 4.2] : mode === "modern" ? [-.5, .35, -.3, .45] : [0],
+        offsets: mode === "gallery" ? [7, -4, 5, 0] : [0],
+        fontScale: mode === "gallery" ? .88 : .94
+      });
+      const nameBottom = Math.max(...panels.map((panel) => panel.cy + panel.height / 2));
+      return {
+        compact,
+        panels,
+        titleX: pad,
+        titleTop: nameBottom + 16,
+        headlineWidth: width - pad * 2,
+        nameBottom,
+        contentOffset: pad,
+        paintColumnWidth: rowWidth,
+        contentTop: nameBottom + 112,
+        requiredHeight: Math.max(1680, nameBottom + 1430)
+      };
+    }
+
+    if (mode === "editorial") {
+      const panelHeight = clamp(width * 0.094, 118, 178);
+      panels.push({
+        letter: "CHRISTOPHER ROTH",
+        group: "editorial-name",
+        designIndex: 0,
+        cx: width / 2,
+        cy: 72 + panelHeight / 2,
+        width: width - clamp(width * .035, 42, 64),
+        height: panelHeight,
+        rotation: 0,
+        fontSize: panelHeight * .96,
+        stretchToWidth: true
+      });
+      const nameBottom = 72 + panelHeight;
+      return {
+        compact,
+        panels,
+        titleX: 48,
+        titleTop: nameBottom + 24,
+        headlineWidth: width - 96,
+        nameBottom,
+        contentOffset: 48,
+        paintColumnWidth: width,
+        contentTop: nameBottom + 118,
+        requiredHeight: Math.max(960, nameBottom + 720)
+      };
+    }
+
+    if (mode === "modern") {
+      const leftRail = clamp(width * 0.198, 300, 350);
+      const rightRail = 32;
+      const available = Math.max(520, width - leftRail - rightRail);
+      const panelWidth = clamp(available / 10.2, 68, 118);
+      const panelGap = clamp(panelWidth * -0.12, -14, -8);
+      const panelHeight = clamp(panelWidth * 1.27, 112, 150);
+      const rowStartX = leftRail + clamp(available * 0.035, 24, 36);
+      const christopherWidth = panelWidth * 11 + panelGap * 10;
+      addRow("CHRISTOPHER", {
+        group: "modern-primary",
+        panelWidth,
+        panelHeight,
+        gap: panelGap,
+        centerX: rowStartX + christopherWidth / 2,
+        top: 82,
+        angles: [0],
+        offsets: [0],
+        fontScale: 0.94
+      });
+      const rothWidth = panelWidth * 4 + panelGap * 3;
+      addRow("ROTH", {
+        group: "modern-secondary",
+        panelWidth,
+        panelHeight,
+        gap: panelGap,
+        centerX: rowStartX + rothWidth / 2,
+        top: 82 + panelHeight + 8,
+        angles: [0],
+        offsets: [0],
+        fontScale: 0.94
+      });
+      const nameBottom = Math.max(...panels.map((panel) => panel.cy + panel.height / 2));
+      return {
+        compact,
+        panels,
+        titleX: leftRail,
+        titleTop: nameBottom + 20,
+        headlineWidth: available,
+        nameBottom,
+        contentOffset: 48,
+        paintColumnWidth: width,
+        contentTop: nameBottom + 68,
+        requiredHeight: Math.max(960, nameBottom + 660)
+      };
+    }
+
+    /* Gallery is a ROTH signature installation only: no retained vertical name. */
+    const railWidth = clamp(width * .19, 284, 330);
+    const horizontalX = railWidth + clamp(width * .025, 34, 52);
+    const horizontalWidth = width - horizontalX - pad;
+    const rothGap = clamp(width * .026, 34, 58);
+    const rothPanelWidth = clamp((horizontalWidth - rothGap * 3) / 4, 170, 300);
+    const rothPanelHeight = clamp(rothPanelWidth * 1.04, 188, 310);
+    const horizontalTop = 116;
+    addRow("ROTH", {
+      group: "gallery-signature",
+      panelWidth: rothPanelWidth,
+      panelHeight: rothPanelHeight,
+      gap: rothGap,
+      centerX: horizontalX + (4 * rothPanelWidth + 3 * rothGap) / 2,
+      top: horizontalTop,
+      angles: [-4.4, 2.1, -2.8, 4.2],
+      offsets: [12, -5, 8, 1],
+      fontScale: 0.88
     });
-    const verticalPanels = panels.filter((panel) => panel.group === "christopher");
-    const verticalBottom = Math.max(...verticalPanels.map((panel) => panel.cy + panel.height / 2));
-    const verticalLength = verticalBottom - verticalTop;
-    const verticalRight = Math.max(...verticalPanels.map((panel) => panel.cx + panel.width / 2));
+    const rothBottom = Math.max(...panels.map((panel) => panel.cy + panel.height / 2));
 
     return {
       compact,
-      horizontalX,
-      titleX,
-      horizontalY,
-      rothSize,
-      titleTop: Math.round(rothBottom + (compact ? 14 : 22)),
-      verticalRight,
-      verticalTop,
-      verticalSize,
-      verticalLength,
-      panels
+      panels,
+      titleX: horizontalX,
+      titleTop: Math.round(rothBottom + 22),
+      headlineWidth: width - horizontalX - pad,
+      nameBottom: rothBottom,
+      contentOffset: railWidth,
+      paintColumnWidth: railWidth,
+      contentTop: 438,
+      requiredHeight: Math.max(980, rothBottom + 680)
     };
   }
 
   function updateStageGeometry(width) {
     if (!paintingStage) return;
     const geometry = measureNameGeometry(maskContext, width);
-    const bottomSpace = geometry.compact ? 300 : 250;
-    const requiredHeight = Math.ceil(geometry.verticalTop + geometry.verticalLength + bottomSpace);
-    const contentOffset = Math.ceil(geometry.verticalRight + (geometry.compact ? 24 : 48));
-    paintingStage.style.minHeight = `${requiredHeight}px`;
+    paintingStage.style.minHeight = `${Math.ceil(geometry.requiredHeight)}px`;
     paintingStage.style.setProperty("--headline-left", `${geometry.titleX}px`);
     paintingStage.style.setProperty("--headline-title-top", `${geometry.titleTop}px`);
-    paintingStage.style.setProperty("--name-end-y", `${Math.ceil(geometry.verticalTop + geometry.verticalLength)}px`);
-    paintingStage.style.setProperty("--name-content-offset", `${contentOffset}px`);
-    paintingStage.style.setProperty("--paint-column-width", `${Math.max(contentOffset - 18, 112)}px`);
+    paintingStage.style.setProperty("--headline-width", `${geometry.headlineWidth}px`);
+    paintingStage.style.setProperty("--name-end-y", `${Math.ceil(geometry.nameBottom)}px`);
+    paintingStage.style.setProperty("--name-content-offset", `${geometry.contentOffset}px`);
+    paintingStage.style.setProperty("--paint-column-width", `${geometry.paintColumnWidth}px`);
+    paintingStage.style.setProperty("--content-top", `${geometry.contentTop}px`);
+  }
+
+  function drawPanelText(target, panel, y, maxWidth = panel.width * 1.08) {
+    if (!panel.stretchToWidth) {
+      target.fillText(panel.letter, 0, y, maxWidth);
+      return;
+    }
+
+    const measuredWidth = Math.max(1, target.measureText(panel.letter).width);
+    const scaleX = panel.width / measuredWidth;
+    target.save();
+    target.scale(scaleX, 1);
+    target.fillText(panel.letter, 0, y);
+    target.restore();
+  }
+
+  function drawGalleryInstallationMask(target) {
+    if (!galleryInstallation?.complete || !galleryInstallation.naturalWidth || !logicalWidth || !logicalHeight) {
+      return false;
+    }
+
+    const canvasRect = canvas.getBoundingClientRect();
+    const imageRect = galleryInstallation.getBoundingClientRect();
+    if (!canvasRect.width || !canvasRect.height || !imageRect.width || !imageRect.height) return false;
+
+    galleryMaskScratch.width = Math.max(1, Math.round(logicalWidth));
+    galleryMaskScratch.height = Math.max(1, Math.round(logicalHeight));
+    galleryMaskContext.setTransform(1, 0, 0, 1, 0, 0);
+    galleryMaskContext.clearRect(0, 0, galleryMaskScratch.width, galleryMaskScratch.height);
+
+    const x = ((imageRect.left - canvasRect.left) / canvasRect.width) * logicalWidth;
+    const y = ((imageRect.top - canvasRect.top) / canvasRect.height) * logicalHeight;
+    const width = (imageRect.width / canvasRect.width) * logicalWidth;
+    const height = (imageRect.height / canvasRect.height) * logicalHeight;
+    galleryMaskContext.drawImage(galleryInstallation, x, y, width, height);
+
+    const pixels = galleryMaskContext.getImageData(0, 0, galleryMaskScratch.width, galleryMaskScratch.height);
+    const bytes = pixels.data;
+    for (let index = 0; index < bytes.length; index += 4) {
+      const pixel = index / 4;
+      const pixelX = pixel % galleryMaskScratch.width;
+      const pixelY = Math.floor(pixel / galleryMaskScratch.width);
+      const imageX = (pixelX - x) / width;
+      const imageY = (pixelY - y) / height;
+      const red = bytes[index];
+      const green = bytes[index + 1];
+      const blue = bytes[index + 2];
+      const alpha = bytes[index + 3];
+      const isWithinLetterArtwork = imageY > 0.215
+        && imageY < 0.965
+        && ((imageX > 0.025 && imageX < 0.278)
+          || (imageX > 0.282 && imageX < 0.525)
+          || (imageX > 0.535 && imageX < 0.765)
+          || (imageX > 0.775 && imageX < 0.998));
+      const isBrightCanvas = alpha > 90
+        && red > 132
+        && green > 112
+        && blue > 82
+        && red - green < 82
+        && green - blue < 72;
+      // The canvas blocks have darker, warm-toned lower and side faces. Those
+      // pixels are still part of the paintable letters, but the old bright-only
+      // threshold dropped the brush as it crossed them. Limit the relaxed test
+      // to the body of the installation so the brass hooks and hanging cord do
+      // not become paintable along with the letters.
+      const isShadedCanvas = imageY > 0.285
+        && alpha > 105
+        && red > 78
+        && green > 58
+        && blue > 40
+        && red > green
+        && green >= blue * 0.88
+        && red + green + blue > 195;
+      const isCanvasLetter = isWithinLetterArtwork
+        && (isBrightCanvas || isShadedCanvas);
+      bytes[index] = 255;
+      bytes[index + 1] = 255;
+      bytes[index + 2] = 255;
+      bytes[index + 3] = isCanvasLetter ? 255 : 0;
+    }
+    galleryMaskContext.putImageData(pixels, 0, 0);
+    target.drawImage(galleryMaskScratch, 0, 0, logicalWidth, logicalHeight);
+    return true;
   }
 
   function drawNameMask(target) {
     const geometry = measureNameGeometry(target, logicalWidth);
     hangingPanels = geometry.panels;
+    const mode = currentMode();
+
+    if (mode === "gallery" && drawGalleryInstallationMask(target)) return;
 
     target.save();
     target.fillStyle = "#f3f0e9";
@@ -252,13 +504,12 @@
       target.save();
       target.translate(panel.cx, panel.cy);
       target.rotate(panel.rotation);
-      const inset = Math.max(2, panel.width * 0.018);
-      target.fillRect(
-        -panel.width / 2 + inset,
-        -panel.height / 2 + inset,
-        panel.width - inset * 2,
-        panel.height - inset * 2
-      );
+      target.textAlign = "center";
+      target.textBaseline = "middle";
+      target.font = mode === "editorial"
+        ? `900 ${panel.fontSize}px Impact, Haettenschweiler, Arial Narrow Bold, sans-serif`
+        : `950 ${panel.fontSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
+      drawPanelText(target, panel, panel.height * 0.035);
       target.restore();
     });
     target.restore();
@@ -267,83 +518,249 @@
   function drawHangingPanelBase(target, panel) {
     const depth = Math.max(4, panel.width * 0.055);
     const wireRise = Math.max(8, panel.height * 0.13);
+    const mode = currentMode();
     target.save();
     target.translate(panel.cx, panel.cy);
     target.rotate(panel.rotation);
 
-    target.strokeStyle = "rgba(195, 184, 164, 0.58)";
+    if (mode === "editorial") {
+      target.textAlign = "center";
+      target.textBaseline = "middle";
+      target.font = `900 ${panel.fontSize}px Impact, Haettenschweiler, Arial Narrow Bold, sans-serif`;
+      target.fillStyle = "#f7f7f5";
+      target.shadowColor = "rgba(255,255,255,.12)";
+      target.shadowBlur = 5;
+      drawPanelText(target, panel, panel.height * 0.035);
+      target.restore();
+      return;
+    }
+
+    if (mode === "modern") {
+      target.textAlign = "center";
+      target.textBaseline = "middle";
+      target.font = `950 ${panel.fontSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
+      target.save();
+      target.translate(Math.max(2, panel.width * .025), Math.max(3, panel.width * .035));
+      target.fillStyle = "rgba(28, 24, 38, .72)";
+      target.fillText(panel.letter, 0, panel.height * 0.035, panel.width * 1.08);
+      target.restore();
+      target.fillStyle = "#f4f2ee";
+      target.shadowColor = "rgba(145, 91, 255, .24)";
+      target.shadowBlur = Math.max(9, panel.width * 0.08);
+      target.fillText(panel.letter, 0, panel.height * 0.035, panel.width * 1.08);
+      target.shadowColor = "transparent";
+
+      target.globalCompositeOperation = "source-atop";
+      const design = panel.group === "modern-secondary"
+        ? panel.designIndex + 11
+        : panel.designIndex;
+      const halfWidth = panel.width / 2;
+      const halfHeight = panel.height / 2;
+      const neon = target.createLinearGradient(-panel.width / 2, panel.height / 2, panel.width / 2, -panel.height / 2);
+      neon.addColorStop(0, "#7347ff");
+      neon.addColorStop(0.5, "#d739d4");
+      neon.addColorStop(1, "#ff8f54");
+
+      const drawDiagonalStripes = (direction = 1) => {
+        target.strokeStyle = "#17171d";
+        target.lineWidth = Math.max(2.5, panel.width * .04);
+        for (let x = -panel.width * 1.4; x < panel.width * 1.4; x += panel.width * .135) {
+          target.beginPath();
+          target.moveTo(x, halfHeight * direction);
+          target.lineTo(x + panel.width * .78 * direction, -halfHeight * direction);
+          target.stroke();
+        }
+      };
+
+      const drawGrid = () => {
+        target.strokeStyle = "rgba(18,18,24,.94)";
+        target.lineWidth = Math.max(1.25, panel.width * .017);
+        const grid = Math.max(8, panel.width * .115);
+        for (let p = -panel.width; p <= panel.width; p += grid) {
+          target.beginPath(); target.moveTo(p, -panel.height); target.lineTo(p, panel.height); target.stroke();
+        }
+        for (let p = -panel.height; p <= panel.height; p += grid) {
+          target.beginPath(); target.moveTo(-panel.width, p); target.lineTo(panel.width, p); target.stroke();
+        }
+      };
+
+      if (design === 0) {
+        target.fillStyle = neon;
+        target.fillRect(-halfWidth, panel.height * .12, panel.width, panel.height * .42);
+        target.strokeStyle = "rgba(32, 20, 52, .96)";
+        target.lineWidth = Math.max(2, panel.width * .03);
+        for (let radius = panel.width * .22; radius <= panel.width * .5; radius += panel.width * .09) {
+          target.beginPath();
+          target.arc(-panel.width * .34, panel.height * .22, radius, Math.PI * 1.02, Math.PI * 1.9);
+          target.stroke();
+        }
+      } else if (design === 1) {
+        drawDiagonalStripes(1);
+      } else if (design === 2) {
+        target.fillStyle = neon;
+        target.beginPath();
+        target.moveTo(-halfWidth, halfHeight);
+        target.lineTo(halfWidth, -halfHeight * .66);
+        target.lineTo(halfWidth, halfHeight);
+        target.closePath();
+        target.fill();
+      } else if (design === 3) {
+        target.strokeStyle = "rgba(20,20,26,.95)";
+        target.lineWidth = Math.max(2, panel.width * .028);
+        for (let x = -halfWidth; x <= halfWidth; x += panel.width * .095) {
+          target.beginPath();
+          target.moveTo(x, -halfHeight);
+          target.lineTo(x, halfHeight);
+          target.stroke();
+        }
+      } else if (design === 4) {
+        target.fillStyle = neon;
+        target.beginPath();
+        target.moveTo(-halfWidth, halfHeight * .38);
+        target.lineTo(halfWidth, -halfHeight * .72);
+        target.lineTo(halfWidth, halfHeight);
+        target.lineTo(-halfWidth, halfHeight);
+        target.closePath();
+        target.fill();
+      } else if (design === 5) {
+        const metal = target.createLinearGradient(0, -halfHeight, 0, halfHeight);
+        metal.addColorStop(0, "#f4f2ee");
+        metal.addColorStop(.48, "#a7a3af");
+        metal.addColorStop(.7, "#f2eff2");
+        metal.addColorStop(1, "#6d6875");
+        target.fillStyle = metal;
+        target.fillRect(-halfWidth, -panel.height * .1, panel.width, panel.height * .64);
+      } else if (design === 6) {
+        const orb = target.createRadialGradient(0, 0, 2, 0, 0, panel.width * .55);
+        orb.addColorStop(0, "#ffb056");
+        orb.addColorStop(.52, "#f037c5");
+        orb.addColorStop(1, "#7452ff");
+        target.fillStyle = orb;
+        target.beginPath();
+        target.arc(0, 0, panel.width * .46, 0, Math.PI * 2);
+        target.fill();
+      } else if (design === 7 || design === 14) {
+        drawGrid();
+      } else if (design === 8) {
+        const split = target.createLinearGradient(-halfWidth, 0, halfWidth, 0);
+        split.addColorStop(0, "#ece9e8");
+        split.addColorStop(.5, "#b7b1bd");
+        split.addColorStop(.52, "#f3f1ef");
+        split.addColorStop(1, "#8e78d8");
+        target.fillStyle = split;
+        target.fillRect(-halfWidth, -halfHeight, panel.width, panel.height);
+      } else if (design === 9) {
+        target.strokeStyle = "#17171d";
+        target.lineWidth = Math.max(3, panel.height * .035);
+        for (let y = -halfHeight; y <= halfHeight; y += panel.height * .105) {
+          target.beginPath(); target.moveTo(-halfWidth, y); target.lineTo(halfWidth, y); target.stroke();
+        }
+      } else if (design === 10 || design === 11) {
+        target.fillStyle = neon;
+        target.beginPath();
+        target.moveTo(-halfWidth, halfHeight);
+        target.lineTo(-halfWidth, -halfHeight * .15);
+        target.lineTo(halfWidth, halfHeight * .7);
+        target.lineTo(halfWidth, halfHeight);
+        target.closePath();
+        target.fill();
+      } else if (design === 12) {
+        drawDiagonalStripes(-1);
+      } else if (design === 13) {
+        const silver = target.createLinearGradient(0, -halfHeight, 0, halfHeight);
+        silver.addColorStop(0, "#f4f3f1");
+        silver.addColorStop(.46, "#777481");
+        silver.addColorStop(.56, "#e7e5e4");
+        silver.addColorStop(1, "#9d99a5");
+        target.fillStyle = silver;
+        target.fillRect(-halfWidth, -halfHeight, panel.width, panel.height);
+      }
+      target.globalCompositeOperation = "source-over";
+      target.restore();
+      return;
+    }
+
+    target.strokeStyle = "rgba(206, 174, 124, 0.86)";
     target.lineWidth = Math.max(1, panel.width * 0.009);
     target.beginPath();
-    target.moveTo(-panel.width * 0.3, -panel.height / 2 + 2);
+    target.moveTo(-panel.width * 0.28, -panel.height * 0.31);
     target.lineTo(0, -panel.height / 2 - wireRise);
-    target.lineTo(panel.width * 0.3, -panel.height / 2 + 2);
+    target.lineTo(panel.width * 0.28, -panel.height * 0.31);
     target.stroke();
     target.fillStyle = "#b89c6d";
     target.beginPath();
     target.arc(0, -panel.height / 2 - wireRise, Math.max(2, panel.width * 0.018), 0, Math.PI * 2);
     target.fill();
 
-    target.shadowColor = "rgba(0, 0, 0, 0.62)";
-    target.shadowBlur = Math.max(10, panel.width * 0.13);
-    target.shadowOffsetX = depth * 1.25;
-    target.shadowOffsetY = depth * 1.8;
-    target.fillStyle = "#65513f";
-    target.fillRect(-panel.width / 2 + depth, -panel.height / 2 + depth, panel.width, panel.height);
-    target.shadowColor = "transparent";
+    target.textAlign = "center";
+    target.textBaseline = "middle";
+    target.font = `950 ${panel.fontSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
+    target.save();
+    target.translate(depth * 1.15, depth * 1.45);
+    target.fillStyle = "#665446";
+    target.shadowColor = "rgba(0,0,0,.7)";
+    target.shadowBlur = Math.max(12, panel.width * .12);
+    target.fillText(panel.letter, 0, panel.height * .035, panel.width * 1.08);
+    target.restore();
 
     const face = target.createLinearGradient(-panel.width / 2, -panel.height / 2, panel.width / 2, panel.height / 2);
-    face.addColorStop(0, "#f7f3e9");
-    face.addColorStop(0.55, "#e9e3d6");
-    face.addColorStop(1, "#d3cab9");
+    face.addColorStop(0, "#fbf7ee");
+    face.addColorStop(.52, "#e9e1d4");
+    face.addColorStop(1, "#cfc5b5");
     target.fillStyle = face;
-    target.fillRect(-panel.width / 2, -panel.height / 2, panel.width, panel.height);
+    target.fillText(panel.letter, 0, panel.height * .035, panel.width * 1.08);
 
-    target.globalAlpha = 0.16;
-    target.strokeStyle = "#817867";
-    target.lineWidth = 0.7;
-    const weave = Math.max(6, panel.height / 12);
-    for (let y = -panel.height / 2 + weave; y < panel.height / 2; y += weave) {
+    target.globalCompositeOperation = "source-atop";
+    target.globalAlpha = .16;
+    target.strokeStyle = "#746b5d";
+    target.lineWidth = Math.max(.7, panel.width * .004);
+    const weave = Math.max(5, panel.height / 16);
+    for (let y = -panel.height / 2; y < panel.height / 2; y += weave) {
       target.beginPath();
       target.moveTo(-panel.width / 2, y);
-      target.lineTo(panel.width / 2, y + 0.8);
+      target.lineTo(panel.width / 2, y + 1);
       target.stroke();
     }
     target.globalAlpha = 1;
+    target.globalCompositeOperation = "source-over";
     target.restore();
   }
 
   function drawHangingPanelDetails(target, panel) {
+    const mode = currentMode();
     target.save();
     target.translate(panel.cx, panel.cy);
     target.rotate(panel.rotation);
 
-    target.strokeStyle = "rgba(86, 72, 55, 0.7)";
-    target.lineWidth = Math.max(1.3, panel.width * 0.014);
-    target.strokeRect(-panel.width / 2, -panel.height / 2, panel.width, panel.height);
-    target.strokeStyle = "rgba(255, 255, 255, 0.52)";
-    target.lineWidth = Math.max(0.8, panel.width * 0.006);
-    target.strokeRect(-panel.width / 2 + 3, -panel.height / 2 + 3, panel.width - 6, panel.height - 6);
+    if (mode === "editorial") {
+      target.restore();
+      return;
+    }
 
-    target.fillStyle = "rgba(177, 148, 95, 0.9)";
-    const tackRadius = Math.max(1.4, panel.width * 0.012);
-    [-1, 1].forEach((side) => {
-      target.beginPath();
-      target.arc(side * panel.width * 0.31, -panel.height * 0.37, tackRadius, 0, Math.PI * 2);
-      target.fill();
-    });
+    if (mode === "modern") {
+      target.restore();
+      return;
+    }
 
     target.textAlign = "center";
     target.textBaseline = "middle";
-    target.font = `900 ${panel.fontSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
-    target.fillStyle = "#111315";
-    target.shadowColor = "rgba(255, 255, 255, 0.32)";
-    target.shadowBlur = 1;
-    target.shadowOffsetY = 1;
-    target.fillText(panel.letter, 0, panel.height * 0.035);
+    target.font = `950 ${panel.fontSize}px Arial Black, Helvetica Neue, Arial, sans-serif`;
+    target.strokeStyle = "rgba(91,75,60,.58)";
+    target.lineWidth = Math.max(1, panel.width * .007);
+    target.strokeText(panel.letter, 0, panel.height * .035, panel.width * 1.08);
     target.restore();
   }
 
   function isPaintablePoint(point) {
+    if (maskLayer.width && maskLayer.height) {
+      try {
+        const x = clamp(Math.floor(point.x * pixelRatio), 0, maskLayer.width - 1);
+        const y = clamp(Math.floor(point.y * pixelRatio), 0, maskLayer.height - 1);
+        return maskContext.getImageData(x, y, 1, 1).data[3] > 18;
+      } catch {
+        // Fall back to the letter bounds if pixel sampling is unavailable.
+      }
+    }
     return hangingPanels.some((panel) => {
       const dx = point.x - panel.cx;
       const dy = point.y - panel.cy;
@@ -355,9 +772,10 @@
     });
   }
 
-  function updatePaintbrushCursor(point) {
+  function updatePaintbrushCursor(point, event = null) {
     const available = Boolean(point && isPaintablePoint(point));
     interactionSurface.classList.toggle("is-paintable", available);
+    updateGalleryToolCursor(event, available);
     return available;
   }
 
@@ -380,11 +798,18 @@
     target.save();
     target.clearRect(0, 0, logicalWidth, logicalHeight);
 
-    hangingPanels.forEach((panel) => drawHangingPanelBase(target, panel));
+    const galleryUsesPhotorealBase = currentMode() === "gallery"
+      && Boolean(galleryInstallation?.complete && galleryInstallation.naturalWidth);
+
+    if (!galleryUsesPhotorealBase) {
+      hangingPanels.forEach((panel) => drawHangingPanelBase(target, panel));
+    }
 
     rebuildComposite();
     target.drawImage(compositeLayer, 0, 0, logicalWidth, logicalHeight);
-    hangingPanels.forEach((panel) => drawHangingPanelDetails(target, panel));
+    if (!galleryUsesPhotorealBase) {
+      hangingPanels.forEach((panel) => drawHangingPanelDetails(target, panel));
+    }
 
     if (includeKeyboardCursor && keyboardActive && keyboardCursor) {
       const radius = Math.max(10, paintingSize * 0.16);
@@ -409,13 +834,14 @@
     drawComposition(context, true);
   }
 
-  function restoreFromSession() {
-    if (restoredSession) return;
-    restoredSession = true;
+  function restoreFromSession(force = false) {
+    const mode = currentMode();
+    if (!force && restoredMode === mode) return;
+    restoredMode = mode;
 
     let saved;
     try {
-      saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
+      saved = JSON.parse(sessionStorage.getItem(storageKey(mode)) || "null");
     } catch {
       saved = null;
     }
@@ -568,6 +994,124 @@
     render();
   }
 
+  function paintPencilSegment(from, to, color) {
+    paintContext.save();
+    paintContext.strokeStyle = color;
+    paintContext.fillStyle = color;
+    paintContext.lineCap = "round";
+    paintContext.lineJoin = "round";
+    paintContext.lineWidth = Math.max(2.5, paintingSize * 0.075);
+    paintContext.globalAlpha = 0.94;
+    paintContext.beginPath();
+    paintContext.moveTo(from.x, from.y);
+    paintContext.lineTo(to.x, to.y);
+    paintContext.stroke();
+    if (from.x === to.x && from.y === to.y) {
+      paintContext.beginPath();
+      paintContext.arc(from.x, from.y, paintContext.lineWidth / 2, 0, Math.PI * 2);
+      paintContext.fill();
+    }
+    paintContext.restore();
+    render();
+  }
+
+  function placeShape(point, color, renderAfter = true) {
+    const size = Math.max(12, paintingSize * randomBetween(0.24, 0.42));
+    const shape = randomIndex(3);
+    paintContext.save();
+    paintContext.translate(point.x, point.y);
+    paintContext.rotate(randomBetween(-0.65, 0.65));
+    paintContext.fillStyle = color;
+    paintContext.globalAlpha = randomBetween(0.76, 0.94);
+    paintContext.beginPath();
+    if (shape === 0) {
+      paintContext.arc(0, 0, size * 0.5, 0, Math.PI * 2);
+    } else if (shape === 1) {
+      paintContext.rect(-size * 0.5, -size * 0.5, size, size);
+    } else {
+      paintContext.moveTo(0, -size * 0.58);
+      paintContext.lineTo(size * 0.58, size * 0.46);
+      paintContext.lineTo(-size * 0.58, size * 0.46);
+      paintContext.closePath();
+    }
+    paintContext.fill();
+    paintContext.restore();
+    if (renderAfter) render();
+  }
+
+  function placePattern(point, color, renderAfter = true) {
+    const size = Math.max(18, paintingSize * randomBetween(0.34, 0.54));
+    const motif = randomIndex(3);
+    paintContext.save();
+    paintContext.translate(point.x, point.y);
+    paintContext.rotate(randomBetween(-0.45, 0.45));
+    paintContext.strokeStyle = color;
+    paintContext.fillStyle = color;
+    paintContext.lineWidth = Math.max(2, size * 0.1);
+    paintContext.globalAlpha = randomBetween(0.72, 0.92);
+    if (motif === 0) {
+      for (let offset = -2; offset <= 2; offset += 1) {
+        paintContext.beginPath();
+        paintContext.moveTo(-size * 0.55, offset * size * 0.2);
+        paintContext.lineTo(size * 0.55, offset * size * 0.2);
+        paintContext.stroke();
+      }
+    } else if (motif === 1) {
+      for (let ring = 1; ring <= 3; ring += 1) {
+        paintContext.beginPath();
+        paintContext.arc(0, 0, size * 0.16 * ring, 0, Math.PI * 2);
+        paintContext.stroke();
+      }
+    } else {
+      const dot = Math.max(2.5, size * 0.08);
+      for (let row = -1; row <= 1; row += 1) {
+        for (let column = -1; column <= 1; column += 1) {
+          paintContext.beginPath();
+          paintContext.arc(column * size * 0.3, row * size * 0.3, dot, 0, Math.PI * 2);
+          paintContext.fill();
+        }
+      }
+    }
+    paintContext.restore();
+    if (renderAfter) render();
+  }
+
+  function paintShapeSegment(from, to, color) {
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    const spacing = Math.max(12, paintingSize * 0.48);
+    const steps = Math.max(1, Math.ceil(distance / spacing));
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps;
+      placeShape({
+        x: from.x + (to.x - from.x) * t,
+        y: from.y + (to.y - from.y) * t
+      }, color, false);
+    }
+    render();
+  }
+
+  function paintPatternSegment(from, to, color) {
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    const spacing = Math.max(18, paintingSize * 0.7);
+    const steps = Math.max(1, Math.ceil(distance / spacing));
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps;
+      placePattern({
+        x: from.x + (to.x - from.x) * t,
+        y: from.y + (to.y - from.y) * t
+      }, color, false);
+    }
+    render();
+  }
+
+  function paintSegment(from, to, color) {
+    if (selectedTool === "pencil") paintPencilSegment(from, to, color);
+    else if (selectedTool === "line") paintPencilSegment(from, to, color);
+    else if (selectedTool === "shape") paintShapeSegment(from, to, color);
+    else if (selectedTool === "pattern") paintPatternSegment(from, to, color);
+    else paintBrushSegment(from, to, color);
+  }
+
   function pointFromPointer(event) {
     return pointFromClient(event.clientX, event.clientY);
   }
@@ -603,7 +1147,7 @@
     if (!pointerActive || !dragStarted || !lastPointerClient || !lastPoint) return;
     const point = pointFromClient(lastPointerClient.x, lastPointerClient.y);
     if (Math.hypot(point.x - lastPoint.x, point.y - lastPoint.y) < 0.5) return;
-    paintBrushSegment(lastPoint, point, activeStrokeColor);
+    if (selectedTool !== "line") paintSegment(lastPoint, point, activeStrokeColor);
     lastPoint = point;
     keyboardCursor = point;
   }
@@ -637,9 +1181,9 @@
     if (!autoScrollFrame) autoScrollFrame = requestAnimationFrame(autoScrollTick);
   }
 
-  function persistPainting() {
+  function persistPainting(mode = currentMode()) {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      sessionStorage.setItem(storageKey(mode), JSON.stringify({
         width: logicalWidth,
         height: logicalHeight,
         data: paintLayer.toDataURL("image/png")
@@ -664,6 +1208,10 @@
       const activeButton = paletteButtons.find((button) => button.dataset.color === nextColor);
       announce(`${colorLabel || activeButton?.getAttribute("aria-label") || "Paint color"} selected.`);
     }
+
+    window.dispatchEvent(new CustomEvent("portfolio:colorchange", {
+      detail: { color: nextColor, label: colorLabel }
+    }));
   }
 
   function preparePaletteLookup() {
@@ -790,7 +1338,7 @@
     pushUndoState();
     paintContext.clearRect(0, 0, logicalWidth, logicalHeight);
     try {
-      sessionStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(storageKey());
     } catch {
       // The visual reset still succeeds when storage is unavailable.
     }
@@ -809,7 +1357,7 @@
         pushUndoState();
         keyboardStrokeColor = chooseStrokeColor();
       }
-      paintBrushSegment(previous, keyboardCursor, keyboardStrokeColor);
+      paintSegment(previous, keyboardCursor, keyboardStrokeColor);
       persistPainting();
     } else {
       keyboardStrokeColor = null;
@@ -834,7 +1382,7 @@
   interactionSurface.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     const point = pointFromPointer(event);
-    if (!updatePaintbrushCursor(point)) {
+    if (!updatePaintbrushCursor(point, event)) {
       announce("Move the paintbrush over one of the hanging letter canvases.");
       return;
     }
@@ -842,6 +1390,7 @@
     keyboardCursor = point;
     pointerActive = true;
     interactionSurface.classList.add("is-painting");
+    galleryToolCursor.classList.add("is-active");
     pointerUndoState = capturePaintState();
     dragStarted = false;
     pointerStart = point;
@@ -854,7 +1403,7 @@
 
   interactionSurface.addEventListener("pointermove", (event) => {
     const point = pointFromPointer(event);
-    updatePaintbrushCursor(point);
+    updatePaintbrushCursor(point, event);
     if (!pointerActive) return;
     event.preventDefault();
     lastPointerClient = { x: event.clientX, y: event.clientY };
@@ -866,9 +1415,9 @@
       dragStarted = true;
       commitUndoState(pointerUndoState);
       pointerUndoState = null;
-      paintBrushSegment(pointerStart, point, activeStrokeColor);
+      if (selectedTool !== "line") paintSegment(pointerStart, point, activeStrokeColor);
     } else {
-      paintBrushSegment(lastPoint, point, activeStrokeColor);
+      if (selectedTool !== "line") paintSegment(lastPoint, point, activeStrokeColor);
     }
     lastPoint = point;
     keyboardCursor = point;
@@ -881,13 +1430,29 @@
     const point = pointFromPointer(event);
     pointerActive = false;
     interactionSurface.classList.remove("is-painting");
-    updatePaintbrushCursor(point);
+    galleryToolCursor.classList.remove("is-active");
+    updatePaintbrushCursor(point, event);
     if (!dragStarted) {
       commitUndoState(pointerUndoState);
-      placeSplatter(point);
-      announce("One randomized splatter placed.");
+      if (selectedTool === "pencil") {
+        paintPencilSegment(point, point, activeStrokeColor);
+        announce("Pencil mark added.");
+      } else if (selectedTool === "shape") {
+        placeShape(point, activeStrokeColor);
+        announce("Geometric shape added.");
+      } else if (selectedTool === "pattern") {
+        placePattern(point, activeStrokeColor);
+        announce("Geometric pattern added.");
+      } else if (selectedTool === "line") {
+        paintPencilSegment(point, { x: point.x + paintingSize * 0.38, y: point.y }, activeStrokeColor);
+        announce("Straight pen mark added.");
+      } else {
+        placeSplatter(point);
+        announce("One randomized paint mark placed.");
+      }
     } else {
-      announce("Brush stroke added with randomized textures.");
+      if (selectedTool === "line") paintPencilSegment(pointerStart, point, activeStrokeColor);
+      announce(selectedTool === "pencil" ? "Pencil line added." : selectedTool === "line" ? "Straight pen line added." : selectedTool === "shape" ? "Shape trail added." : selectedTool === "pattern" ? "Repeating pattern added." : "Brush stroke added with randomized textures.");
     }
     dragStarted = false;
     pointerUndoState = null;
@@ -904,6 +1469,7 @@
     stopAutoScroll();
     pointerActive = false;
     interactionSurface.classList.remove("is-painting");
+    hideGalleryToolCursor();
     dragStarted = false;
     pointerUndoState = null;
     pointerStart = null;
@@ -917,7 +1483,10 @@
   interactionSurface.addEventListener("pointerup", finishPointerStroke);
   interactionSurface.addEventListener("pointercancel", cancelPointerStroke);
   interactionSurface.addEventListener("pointerleave", () => {
-    if (!pointerActive) interactionSurface.classList.remove("is-paintable");
+    if (!pointerActive) {
+      interactionSurface.classList.remove("is-paintable");
+      hideGalleryToolCursor();
+    }
   });
   interactionSurface.addEventListener("lostpointercapture", (event) => {
     if (pointerActive && event.pointerId === activePointerId) cancelPointerStroke(event);
@@ -960,9 +1529,13 @@
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       pushUndoState();
-      placeSplatter(keyboardCursor);
+      if (selectedTool === "pencil") paintPencilSegment(keyboardCursor, keyboardCursor, chooseStrokeColor());
+      else if (selectedTool === "line") paintPencilSegment(keyboardCursor, { x: keyboardCursor.x + paintingSize * 0.38, y: keyboardCursor.y }, chooseStrokeColor());
+      else if (selectedTool === "shape") placeShape(keyboardCursor, chooseStrokeColor());
+      else if (selectedTool === "pattern") placePattern(keyboardCursor, chooseStrokeColor());
+      else placeSplatter(keyboardCursor);
       persistPainting();
-      announce("Keyboard splatter placed.");
+      announce(selectedTool === "pencil" ? "Keyboard pencil mark placed." : "Keyboard paint mark placed.");
       return;
     }
 
@@ -1006,6 +1579,29 @@
     button.addEventListener("click", () => setColor(button.dataset.color));
   });
 
+  document.addEventListener("click", (event) => {
+    const dynamicColorButton = event.target.closest(".saved-color-tray [data-color]");
+    if (dynamicColorButton) setColor(dynamicColorButton.dataset.color);
+  });
+
+  function setTool(nextTool, announceChange = true) {
+    if (!nextTool || !["pencil", "brush", "line", "shape", "pattern"].includes(nextTool)) return;
+    selectedTool = nextTool;
+    toolButtons.forEach((button) => {
+      const active = button.dataset.paintTool === selectedTool;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    interactionSurface.dataset.paintTool = selectedTool;
+    syncGalleryToolCursorAsset();
+    hideGalleryToolCursor();
+    if (announceChange) announce(`${selectedTool === "pencil" ? "Pencil" : selectedTool === "line" ? "Straight-line pen" : selectedTool === "shape" ? "Shapes" : selectedTool === "pattern" ? "Patterns" : "Paintbrush"} selected.`);
+  }
+
+  toolButtons.forEach((button) => {
+    button.addEventListener("click", () => setTool(button.dataset.paintTool));
+  });
+
   undoButton?.addEventListener("click", undoPainting);
 
   if (palettePhoto) {
@@ -1017,6 +1613,12 @@
       samplePaletteAt(palettePhoto.clientWidth / 2, palettePhoto.clientHeight / 2);
     });
   }
+
+  galleryInstallation?.addEventListener("load", () => {
+    if (!logicalWidth || currentMode() !== "gallery") return;
+    rebuildMask();
+    render();
+  });
 
   sheet.addEventListener("load", () => {
     sheetReady = true;
@@ -1034,6 +1636,39 @@
   }
 
   setColor(COLOR_VALUES[0], false);
+  setTool(currentMode() === "modern" ? "line" : "brush", false);
   updateUndoButton();
   resizeCanvas();
+
+  window.addEventListener("portfolio:modechange", (event) => {
+    hideGalleryToolCursor();
+    if (event.detail?.previousMode) persistPainting(event.detail.previousMode);
+    paintContext.save();
+    paintContext.setTransform(1, 0, 0, 1, 0, 0);
+    paintContext.clearRect(0, 0, paintLayer.width, paintLayer.height);
+    paintContext.restore();
+    undoStack.length = 0;
+    restoredMode = "";
+    updateUndoButton();
+    if (currentMode() === "modern") setTool("line", false);
+    else if (["line", "shape", "pattern"].includes(selectedTool)) setTool("brush", false);
+    resizeCanvas();
+    requestAnimationFrame(() => {
+      rebuildMask();
+      render();
+      restoreFromSession(true);
+    });
+    announce(currentMode() === "modern"
+      ? "Modern style selected. Pen, shapes, and patterns are available."
+      : `${currentMode() === "gallery" ? "Gallery" : "Editorial"} style selected. Drawing and painting are available.`);
+  });
+
+  window.addEventListener("load", () => {
+    resizeCanvas();
+    requestAnimationFrame(() => {
+      rebuildMask();
+      render();
+      restoreFromSession(true);
+    });
+  }, { once: true });
 })();
